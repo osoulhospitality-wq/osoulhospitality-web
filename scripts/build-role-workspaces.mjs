@@ -16,4 +16,7 @@ for(const file of [folder+"/index.html","en/"+folder+"/index.html"]){
     html=html.replace(pattern,path+"?v="+hash+'"');
   }
   await writeFile(file,html);
+  const alias=file.replace("pilot/workspaces/","pilot/");
+  const localized=html.replace(/href="(\/en)?\/pilot\/workspaces\/"/g,'href="$1/pilot/"');
+  await writeFile(alias,localized);
 }

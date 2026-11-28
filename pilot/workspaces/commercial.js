@@ -87,6 +87,43 @@ export function renderCommercial(ctx) {
   card(vendorMode?t("فواتير بانتظار السداد","Invoices awaiting payment"):t("مستحقات إيرادات الإقامة للمنشآت","Open facility lodging receivables"),money(amount(vendorMode?payable:receivable)),
     t("الرصيد في تاريخ العرض","Outstanding at snapshot"),invoiceRows(vendorMode?payable:receivable));
   card(t("أعمال تجاوزت الموعد","Past-due work"),num.format(late.length),t("أوامر ما زالت مفتوحة","Orders still open"),jobRows(late));
+  const hero=element("section",null,"fm-commercial-overview");
+  const lead=element("div",null,"fm-commercial-lead"),plot=element("div",null,"fm-commercial-plot");
+  const plotBars=(title,caption,rows)=>{
+    plot.append(element("h4",title),element("p",caption));
+    const max=Math.max(1,...rows.map(r=>Math.abs(r.value)));
+    for(const r of rows){
+      const b=clickable(null,()=>ctx.open(r.label,r.records),"fm-commercial-bar");
+      const bar=element("progress");bar.max=max;bar.value=Math.abs(r.value);bar.setAttribute("aria-hidden","true");
+      b.append(element("span",r.label),element("b",r.display),bar);plot.append(b);
+    }
+    if(!rows.length)plot.append(element("p",none));
+  };
+  if(vendorMode){
+    const from=new Date(db.asOf+"T00:00:00Z");from.setUTCDate(from.getUTCDate()-29);
+    const start=from.toISOString().slice(0,10);
+    const evidence=qualityOf(jobs.filter(j=>j.completedOn>=start&&j.completedOn<=db.asOf));
+    const title=t("الإنجاز في الموعد خلال ٣٠ يومًا","On-time completion in the last 30 days");
+    lead.append(element("h3",title),element("strong",rateText(evidence.delivery)),
+      element("small",start+" — "+db.asOf+" · "+num.format(evidence.timed.length)+" "+t("أعمال مكتملة ذات موعد موثق","completed jobs with due dates")));
+    if(evidence.timed.length)lead.append(clickable(t("فحص مواعيد الأوامر","Inspect completion dates"),()=>ctx.open(title,jobRows(evidence.timed))));
+    const groups=[["open",t("لم يبدأ","Not started")],["in_progress",t("جارٍ تنفيذها","In progress")],["returned",t("معادة للتصحيح","Returned for correction")],["submitted",t("مرفوعة للمراجعة","Awaiting review")]];
+    const state=j=>j.status==="in_progress" && j.events?.at(-1)?.action==="return"?"returned":j.status;
+    plotBars(t("الأعمال المفتوحة حسب المرحلة","Open work by stage"),t("افتح المرحلة لعرض الأوامر المسندة","Select a stage to inspect assigned orders"),
+      groups.map(([key,label])=>{const records=jobs.filter(j=>state(j)===key);return {label,records:jobRows(records),value:records.length,display:num.format(records.length)};}));
+  }else{
+    const measured=contractEconomics(contracts,sites,db.asOf).filter(r=>r.contribution!==null);
+    const total=measured.reduce((sum,r)=>sum+Math.round(r.contribution*100),0)/100;
+    const title=t("المساهمة السنوية المتوقعة","Projected annual contribution");
+    lead.append(element("h3",title),element("strong",measured.length?money(total):"—"),
+      element("small",t("عقود العملاء بعد تكلفة عقود الموردين المباشرة وقبل المصاريف العامة","Customer agreements less direct supplier contracts, before overhead")));
+    if(measured.length)lead.append(clickable(t("مراجعة العقود المحتسبة","Inspect contributing agreements"),()=>ctx.open(title,contractRows(measured.flatMap(r=>r.contracts)))));
+    const ranked=[...measured].sort((a,b)=>b.annualIncome-a.annualIncome).slice(0,5);
+    plotBars(t("توزيع قيمة عقود العملاء السنوية","Annual customer agreement value by facility"),
+      t("أعلى المباني ذات بيانات دخل وتكلفة مكتملة","Top buildings with both fee and cost coverage")+" · "+num.format(measured.length)+"/"+num.format(sites.length),
+      ranked.map(r=>({label:name(r.site),value:r.annualIncome,display:money(r.annualIncome),records:contractRows(r.contracts.filter(c=>c.type==="customer"))})));
+  }
+  hero.append(lead,plot);root.append(hero);
   root.append(cards);
   const panel=title=>{const p=element("section",null,"commercial-panel");p.append(element("h3",title));return p;};
   const ledger=(headers,rows)=>{

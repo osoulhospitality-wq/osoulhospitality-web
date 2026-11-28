@@ -38,3 +38,15 @@ test("contribution uses current agreement income and direct supplier scope, with
  assert.deepEqual(result.map(x=>x.contribution),[13.1,null,0]);
  assert.equal(result[0].contracts.length,2);
 });
+
+test("opening charts drill down to commercial source and supplier stage while maintaining role scope",()=>{
+ const db=createDemo(),site=db.sites[0],vendor=db.vendors[0];let opened;
+ const render=(role)=>renderCommercial({role,lang:"en",db,sites:[site],vendorId:vendor.id,open:(title,rows)=>{opened={title,rows};}});
+ const opening=role=>render(role).children.find(el=>el.className==="fm-commercial-overview");
+ const chart=opening("osoul").all().find(el=>el.className==="fm-commercial-bar");
+ chart.onclick();assert.ok(opened.rows.length>0);assert.ok(opened.rows.every(r=>r.Facility===site.nameEn));
+ assert.equal(opened.rows.length,db.contracts.filter(c=>c.siteId===site.id&&c.type==="customer").length);
+ const vendorBars=opening("vendor").all().filter(el=>el.className==="fm-commercial-bar");
+ assert.equal(vendorBars.length,4);vendorBars[0].onclick();
+ assert.ok(opened.rows.length>0 && opened.rows.every(r=>db.jobs.some(j=>j.id===r.Order&&j.vendorId===vendor.id&&j.siteId===site.id&&j.status==="open")));
+});

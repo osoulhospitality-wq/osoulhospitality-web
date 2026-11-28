@@ -80,3 +80,11 @@ test("approver cannot mistake a restricted agreement register for zero agreement
     assert.deepEqual(calls,role==="approver"?[]:["fm_client_portfolio","fm_signed_client_agreements"]);
   }
 });
+
+test("building spending chart orders only sourced cost, retains unknown coverage, and excludes demo organizations",async()=>{
+ const {buildingCostSeries}=await import("../../command-center/enterprise/src/portfolio-agreements.js");
+ const site=(id,annualCost,source)=>({id,detail:{supplierServiceRegister:{contracts:[{status:"documented",source,annualCost}]}}});
+ const ranked=buildingCostSeries([{facilities:[site("unknown",99,null),site("zero",0,"ledger"),site("known",16,"ledger")]},
+   {detail:{simulation:true},facilities:[site("demo",999,"sample")]}]);
+ assert.deepEqual(ranked.map(r=>[r.site.id,r.cost.value]),[["known",16],["zero",0],["unknown",null]]);
+});

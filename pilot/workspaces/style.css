@@ -222,3 +222,85 @@ body.studio :where(h1,h2,h3,h4,p,figure) { margin: 0; }
 .demo-calendar-grid>*{min-width:0;text-align:center}
 .demo-calendar-grid button{display:grid;place-content:center;min-height:44px;border:1px solid #94b8a4;background:#edf5ed;border-radius:.4rem;color:#163c2c;cursor:pointer}
 .demo-calendar-grid small{display:block}
+
+/* Publication shell: a quiet canvas for operational figures, with persistent role navigation. */
+:root { --page:#f4f2ec; --line:#cdd5c9; --surface:#fffefb; --deep:#103f36; --gold:#ad8745; }
+.studio .topbar {
+  min-height:3.85rem; padding:.55rem clamp(1rem,2.6vw,3rem); background:#123d34;
+  border-block-end:1px solid #466052;
+}
+.studio .brand { gap:.65rem; letter-spacing:.01em; }
+.studio .brand img { width:2.45rem; height:2.45rem; border-radius:.35rem; padding:.2rem; }
+.studio .tools a { min-height:2.15rem; padding:.28rem .8rem; border-radius:2rem; border-color:#68877a; }
+.studio .layout { max-width:none; grid-template-columns:clamp(11.4rem,14.8vw,16rem) minmax(0,1fr); }
+.studio .rail {
+  min-height:calc(100vh - 3.85rem); background:#153e34; border:0; padding:1.45rem .7rem;
+  color:#fff; align-self:stretch;
+}
+.studio .rail > p { color:#c2d4c6; margin-block-end:.85rem; font-size:.74rem; }
+.studio .roles { gap:.4rem; }
+.studio .roles button { color:#eef4ec; font-size:.91rem; min-height:3rem; border-radius:.45rem; }
+.studio .roles button::after { color:#c6dacb; }
+.studio .roles button:hover { background:#234c40; }
+.studio .roles button[aria-current=page] { background:#f4f0df; color:#193f32; border-color:#e8dfc5; }
+.studio .roles button[aria-current=page]::after { color:#345a44; }
+.studio .roles button[aria-current=page]::before { inset-inline-start:0; background:#a47b35; }
+.studio #workspace { width:100%; max-width:100rem; justify-self:center; padding:clamp(.85rem,1.85vw,2.1rem) clamp(1rem,2.4vw,3rem) 3rem; }
+.studio .workspace-head {
+  margin:0 0 1.1rem; padding:0 0 .85rem; background:none; border:0; border-block-end:1px solid #b8c4b8;
+  border-radius:0; gap:.55rem 1rem; align-items:end;
+}
+.studio .workspace-head > div:first-child { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem .78rem; }
+.studio .workspace-head .eyebrow {
+  flex-basis:100%; line-height:1.4; margin-block-end:.2rem; font-weight:700; color:#785d2b;
+}
+.studio .workspace-head h1 { font-size:clamp(1.7rem,2.75vw,2.8rem); line-height:1.45; }
+.studio #scope { font-size:.78rem; margin:0; }
+.studio .filters select,.studio .filters input { border-color:#b7c6b8; min-height:2.45rem; border-radius:.4rem; }
+.studio .filters label { color:#3b5147; }
+.studio :where(.commercial-panel,.op-panel) { background:var(--surface); border-radius:.55rem; box-shadow:0 3px 12px #25433207; }
+.studio :where(.commercial-table,.table-scroll) th { font-size:.82rem; color:#244b3f; background:#e7ede4; }
+.studio :where(.commercial-table,.table-scroll) td { font-size:.93rem; }
+.studio .commercial-workspace .commercial-kpi { min-height:8.7rem; border-radius:.55rem; padding:1.15rem; }
+.studio .commercial-workspace .commercial-kpi strong { font-size:clamp(1.4rem,2.35vw,2.4rem); }
+.studio .commercial-waterfall .commercial-track { height:1.05rem; border-radius:.2rem; }
+.studio dialog { border-block-start:4px solid var(--gold); border-radius:.7rem; }
+.studio dialog header { border-block-end:1px solid var(--line); margin-bottom:1rem; padding-block-end:.55rem; }
+@media(max-width:960px){
+  .studio .layout {grid-template-columns:minmax(0,1fr)}
+  .studio .rail {min-height:0;padding:.4rem .75rem;background:#e8ede4;border-block-end:1px solid #c9d4c9}
+  .studio .rail>p {display:none}
+  .studio .roles {gap:.3rem}
+  .studio .roles button {color:#334e41;min-height:2.6rem}
+  .studio .roles button::after {color:#466752}
+  .studio .roles button[aria-current=page],.studio .roles button:hover {background:#194b3c;color:white;border-color:#194b3c}
+  .studio .roles button[aria-current=page]::after,.studio .roles button:hover::after {color:white}
+  .studio .roles button[aria-current=page]::before {display:none}
+}
+@media(max-width:700px){
+  .studio .topbar {min-height:3.35rem;padding:.4rem .78rem}
+  .studio .brand img {width:2.1rem;height:2.1rem}
+  .studio #workspace {padding:.75rem .7rem 2rem}
+  .studio .workspace-head {margin-block-end:.7rem;padding-block-end:.7rem}
+  .studio .workspace-head h1 {font-size:1.7rem;line-height:1.45}
+  .studio .commercial-workspace .commercial-kpi {min-height:7rem;padding:.75rem}
+}
+@media print {
+  .studio .layout,.studio #workspace {display:block;max-width:none;padding:0}
+  .studio .topbar,.studio .rail {display:none}
+}
+.studio .rail .classic-link {
+  display:inline-flex;align-items:center;min-height:2.75rem;margin-block-start:1rem;
+  margin-inline:.7rem;padding:.1rem .05rem;color:#e9ddba;
+  font-size:.85rem;text-decoration-color:#a2956e;text-underline-offset:.3em;
+}
+.studio .rail .classic-link:hover {color:white;text-decoration-color:white}
+@media(max-width:960px) {
+  .studio .rail .classic-link {display:inline-flex;margin:.1rem .45rem 0;min-height:1.8rem;color:#3e5748;font-size:.75rem}
+  .studio .rail .classic-link:hover {color:#143e31;text-decoration-color:#143e31}
+}
+.studio .commercial-workspace .commercial-kpi { grid-template-columns:minmax(0,1fr); }
+.studio .commercial-workspace .commercial-kpi > :where(span,strong,small) { max-width:100%;overflow-wrap:anywhere; }
+@media(max-width:540px){
+  .studio .commercial-workspace .commercial-kpi strong {font-size:clamp(1.05rem,4.65vw,1.5rem)}
+}

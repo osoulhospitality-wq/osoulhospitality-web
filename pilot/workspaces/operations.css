@@ -29,3 +29,16 @@
 .op-gantt :is(td,th) {padding:.3rem;border:1px solid #dbe4de;text-align:center}
 .op-gantt th[scope=row] {text-align:start}
 .op-gantt button {padding:.2rem;min-height:36px}
+.op-dispatch {padding:clamp(1rem,2.5vw,1.9rem);border-radius:.9rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem 1.5rem;background:#133f35;color:#fff;border-inline-start:.35rem solid #bb9d61;margin-block:.8rem}
+.op-dispatch[data-severity=critical]{border-inline-start-color:#df967c}
+.op-dispatch :is(h3,p,dl){margin:0}
+.op-dispatch h3 {color:#fff;grid-column:1/-1;font-size:clamp(1.3rem,2.4vw,1.95rem)}
+.op-dispatch p {color:#e0ece5;grid-column:1/-1}
+.op-dispatch-meta,.op-dispatch dl {display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.op-dispatch-meta {grid-column:1/-1;color:#e2d4b3}
+.op-dispatch-meta span {border:1px solid #7c9a8d;border-radius:2rem;padding:.08rem .6rem;color:#fff;font-size:.8rem}
+.op-dispatch dl div {display:grid}
+.op-dispatch dt {color:#d3e2d9;font-size:.75rem}
+.op-dispatch dd {margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.op-dispatch button.op-primary {background:#f3ead2;color:#214232;border:0;align-self:end;min-height:44px}
+@media(max-width:550px){.op-dispatch{display:flex;flex-direction:column}.op-dispatch button.op-primary{align-self:stretch}}

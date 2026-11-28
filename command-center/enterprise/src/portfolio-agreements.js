@@ -57,6 +57,55 @@ export function serviceSummary(site) {
     value:coverage?.annual??null};
 }
 
+export function buildingCostSeries(clients) {
+  return visibleClients(clients).flatMap(client=>(client.facilities||[]).map(site=>({
+    site,client,cost:serviceSummary(site)
+  }))).sort((a,b)=>(b.cost?.value??-1)-(a.cost?.value??-1));
+}
+
+function portfolioOpening(clients,signed){
+  const hero=elem("section",null,"fm-commercial-overview");
+  const lead=elem("div",null,"fm-commercial-lead"),plot=elem("div",null,"fm-commercial-plot");
+  const expanded=elem("section",null,"fm-commercial-expanded");
+  expanded.hidden=true;expanded.tabIndex=-1;
+  const open=(title,cols,rows)=>{
+    expanded.replaceChildren(elem("h4",title),table(cols,rows));
+    expanded.hidden=false;expanded.focus();
+  };
+  const totals=agreementSummary(clients,signed), documented=buildingCostSeries(clients);
+  const currencies=[...totals.amounts].map(([unit,v])=>number.format(v)+" "+unit);
+  lead.append(elem("h3",t("قيمة اتفاقيات العملاء السنوية","Annual customer agreement value")),
+    elem("strong",currencies.join(" · ")||unknown()),
+    elem("small",t("اتفاقيات ذات قيمة وعملة مسجلتين","Agreements with a recorded amount and currency")+" · "+number.format(totals.valued)+" / "+number.format(totals.agreements)));
+  const unpriced=clients.flatMap(c=>scopedAgreements(c,signed).filter(a=>!Number.isFinite(a.annual_value)||!a.currency).map(a=>[c.name,a.name,!Number.isFinite(a.annual_value)?t("قيمة سنوية مفقودة","Annual value missing"):t("عملة غير موثقة","Currency unverified")]));
+  if(unpriced.length){
+    const title=t("استكمال توثيق قيم الاتفاقيات","Review missing agreement values");
+    const action=elem("button",title+" · "+number.format(unpriced.length));action.type="button";
+    action.onclick=()=>open(title,[t("العميل","Client"),t("الاتفاقية","Agreement"),t("المطلوب","Required")],unpriced);
+    lead.append(action);
+  }
+  const priced=doc=>doc.cost?.value!=null;
+  const known=documented.filter(priced),max=Math.max(1,...known.map(x=>x.cost.value));
+  plot.append(elem("h4",t("تكلفة خدمات الموردين السنوية حسب المبنى","Annual supplier service cost by building")),
+    elem("p",t("المباني ذات بنود مسعّرة موثقة","Buildings with sourced prices")+" · "+number.format(known.length)+" / "+number.format(documented.length)));
+  if(!known.length)plot.append(elem("p",t("لا تتوافر تكاليف موثقة للرسم في النطاق المحدد.","No sourced costs are available to chart in this scope.")));
+  const text=v=>typeof v==="string"?v:v && t(v.ar,v.en);
+  for(const {site,cost} of known.slice(0,5)){
+    const row=elem("button",null,"fm-commercial-bar");row.type="button";
+    const bar=elem("progress");bar.max=max;bar.value=cost.value;bar.setAttribute("aria-hidden","true");
+    const label=site.name;
+    row.append(elem("span",label),elem("b",number.format(cost.value)+" "+t("ر.س","SAR")),bar);
+    row.onclick=()=>{
+      const records=site.detail.supplierServiceRegister.contracts.filter(r=>r.status==="documented"&&r.source&&Number.isFinite(r.annualCost)&&r.annualCost>=0);
+      open(label,[t("الخدمة","Service"),t("التكلفة السنوية (ر.س)","Annual cost (SAR)"),t("المصدر","Source")],
+        records.map(r=>[text(r.name),number.format(r.annualCost),text(r.source)]));
+    };
+    plot.append(row);
+  }
+  hero.append(lead,plot);
+  return [hero,expanded];
+}
+
 function commercialView(rows,signed) {
   const box=elem("section"),content=elem("div"),real=visibleClients(rows);
   const [filter,picker]=select(t("نطاق عقود العملاء","Client agreement scope"),[
@@ -66,7 +115,7 @@ function commercialView(rows,signed) {
   function draw(){
     const clients=picker.value?real.filter(c=>c.id===picker.value):real;
     const totals=agreementSummary(clients,signed),cards=elem("div",null,"fm-metrics");
-    content.replaceChildren(cards);
+    content.replaceChildren(...portfolioOpening(clients,signed),cards);
     if(signed===null)content.append(elem("p",t("تعذرت قراءة ملحق العقود الموقعة. الأعداد تشمل اتفاقيات المظلة الظاهرة فقط.","Signed register unavailable. Counts cover visible umbrella agreements only.")));
     const card=(title,value,note)=>{
       const item=elem("div",null,"fm-metric");
@@ -75,11 +124,9 @@ function commercialView(rows,signed) {
     card(t("اتفاقيات العملاء المسجلة","Registered client agreements"),num(totals.agreements),
       num(totals.active)+" "+t("سارية بحسب السجل","active in register"));
     card(t("المباني المرتبطة","Linked buildings"),num(totals.buildings),num(totals.clients)+" "+t("عملاء ظاهرين","visible clients"));
-    const sums=[...totals.amounts].map(([unit,v])=>num(v)+" "+unit);
     const coverageNote=num(totals.valued)+" / "+num(totals.agreements)+" "+t("اتفاقيات داخلة في المجموع","agreements included in the subtotal");
     const currencyNote=totals.missingCurrency?" · "+num(totals.missingCurrency)+" "+t("بقيمة دون عملة موثقة","with amounts lacking a recorded currency"):"";
-    card(t("القيمة السنوية المسجلة","Recorded annual agreement value"),sums.join(" · ")||unknown(),
-      coverageNote+currencyNote);
+    card(t("اتفاقيات تحتاج إلى استكمال التسعير","Agreements needing price verification"),num(totals.agreements-totals.valued),coverageNote+currencyNote);
     if(!clients.length){content.append(elem("p",t("لا تظهر اتفاقيات عملاء فعلية ضمن صلاحياتك.","No client agreements are visible in your authorized non-demo scope.")));return;}
     content.append(table([t("العميل","Client"),t("اتفاقية أصول","Osoul agreement"),t("النوع","Type"),t("الحالة","Status"),
       t("تاريخ التوقيع","Signed on"),t("القيمة السنوية","Annual value"),t("المباني المرتبطة بالعقد","Buildings linked to agreement")],

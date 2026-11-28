@@ -61,3 +61,25 @@ test("explicit complete billing months are charted and missing references never 
   assert.equal(nodes.filter(n=>n.className==="client-bar").length,0);
   assert.ok(!nodes.some(n=>n.textContent?.includes("30 SAR")));
 });
+
+test("owner plot leaves absent, partial, conflicting, and unsourced months as gaps while retaining measured zero", async()=>{
+  const {ownerTimeline}=await import("../../command-center/enterprise/src/owner-workspace.js");
+  const data=[
+    row("A",18,{period:"2025-01"}),row("A",5,{period:"2025-02",range:["2025-02-01","2025-02-12"]}),
+    row("A",8,{period:"2025-04"}),row("A",7,{period:"2025-04"}),
+    row("A",0,{period:"2025-05"}),row("A",29,{locator:""})
+  ];
+  assert.deepEqual(ownerTimeline(data,"electricity_cost","SAR","2025-06").map(p=>p.row?.value??null),[18,null,null,null,0,null]);
+  assert.equal(ownerTimeline(data,"electricity_cost","SAR","2026-01")[0].month,"2025-08");
+});
+
+test("initial owner brief puts sourced actions and evidence-backed trends before register disclosures",()=>{
+  const a=site("A"),client={name:"Owner",facilities:[a],detail:{portfolioCode:"all"},observations:[
+    row("A",4,{metric:"guest_issues_on_hold",unit:"issue"}),row("A",0)]};
+  const board=ownerWorkspace(client,a,id=>id,()=>{});
+  const nodes=board.flat(), at=cls=>nodes.findIndex(n=>n.className===cls);
+  assert(at("ow-followup")>=0 && at("ow-followup")<at("ow-trend") && at("ow-trend")<at("ow-ledger"));
+  const bars=nodes.filter(n=>n.className==="ow-month");
+  assert.equal(bars.filter(b=>b.disabled).length,5);
+  assert.match(nodes.find(n=>n.className==="ow-follow-value").textContent,/4 issues/);
+});

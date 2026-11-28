@@ -47,17 +47,115 @@ export function ownerWorkforce(site) {
 function evidence(row, source) {
   return [periodText(row), source(row.source), row.locator].join(" · ");
 }
+const chartMetrics = [...measures, ["guest_issues_resolved","issue"],["reported_reservation_revenue","SAR"],
+  ["total_utilities_cost","SAR"],["operational_assignments","assignment"],["guest_reviews","review"]];
+function calendarMonth(period,offset) {
+  if(!monthPattern.test(period))return null;
+  return new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5))-1+offset,15)).toISOString().slice(0,7);
+}
+export function ownerTimeline(rows,key,unit,period) {
+  if(!monthPattern.test(period))return [];
+  return Array.from({length:6},(_,i)=>{
+    const month=calendarMonth(period,i-5);
+    const row=ownerReading(rows,key,unit,month);
+    return {month,row:row && fullPeriod(row)?row:null};
+  });
+}
+const monthLabel=(month,short=false)=>new Intl.DateTimeFormat(document.documentElement.lang,{
+  month:short?"short":"long",year:short?undefined:"numeric",calendar:"gregory",timeZone:"Asia/Riyadh"
+}).format(new Date(month+"-15T12:00:00Z"));
+function actionLabel(text,fn,css) {
+  const el=elem("button",text,css);el.type="button";el.onclick=fn;return el;
+}
+function reportTrend(scoped,sites,buildingRows,period,source,scopeName) {
+  if(!period)return null;
+  const candidates=[];
+  // Select the best documented measure for this scope. An individual building is identified explicitly.
+  const collect=(rows,name)=>{
+    for(const [key,unit] of chartMetrics){
+      const points=ownerTimeline(rows,key,unit,period);
+      const valid=points.filter(p=>p.row);
+      if(valid.length)candidates.push({key,unit,points,name,valid:valid.length});
+    }
+  };
+  collect(scoped,scopeName);
+  if(!candidates.length)for(const site of sites)collect(buildingRows.get(site.id)||[],site.name);
+  if(!candidates.length)return null;
+  candidates.sort((a,b)=>b.valid-a.valid);
+  const el=elem("section",null,"ow-trend");
+  const top=elem("header"),title=elem("h4",t("الأداء عبر الأشهر","Performance over time"));
+  const segment=elem("div",null,"ow-plot-area"),notes=elem("div",null,"ow-trend-proof");
+  notes.setAttribute("aria-live","polite");
+  const labels=candidates.map((x,i)=>[String(i),metricLabel(x.key)+(x.name===scopeName?"":" · "+x.name)]);
+  top.append(title);
+  if(labels.length>1){
+    const [control]=select(t("المؤشر","Measure"),labels,i=>show(candidates[Number(i)]));top.append(control);
+  }else top.append(elem("span",labels[0][1]));
+  el.append(top,segment,notes);
+  function show(item) {
+    segment.replaceChildren();
+    const values=item.points.filter(p=>p.row).map(p=>p.row.value);
+    const low=Math.min(0,...values),high=Math.max(0,...values),span=high-low||1;
+    const base=-100*low/span;
+    const focus=elem("div",null,"ow-plot-readout");
+    const legend=elem("p",item.name+" · "+unitLabel(item.unit)+" · "+t("فترات شهرية مكتملة","Complete reporting months"));
+    const plot=elem("div",null,"ow-months");plot.dir="ltr";
+    const keys=[];
+    function inspect(i) {
+      const {month,row}=item.points[i];
+      keys.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+      focus.replaceChildren(elem("strong",readingText(row)),elem("span",monthLabel(month)));
+      notes.replaceChildren(elem("span",t("المصدر","Source")),elem("span",evidence(row,source)));
+    }
+    for(const [i,point] of item.points.entries()){
+      const {row,month}=point;
+      const b=actionLabel("",()=>{if(row)inspect(i);},"ow-month");
+      b.setAttribute("aria-label",monthLabel(month)+" · "+readingText(row));b.disabled=!row;
+      if(!row)b.title=t("لا توجد قراءة شهرية مكتملة موثقة","No sourced full-month reading");
+      const track=elem("span",null,"ow-bar-rail");
+      track.setAttribute("aria-hidden","true");
+      const bar=elem("i");
+      if(row){
+        const bottom=row.value>=0?base:100*(row.value-low)/span;
+        bar.setAttribute("style","--height:"+Math.abs(100*row.value/span)+"%;--bottom:"+bottom+"%;");
+        if(row.value===0)bar.className="ow-zero";
+      }else track.className+=" ow-no-reading";
+      track.append(bar);b.append(track,elem("small",monthLabel(month,true)));
+      keys.push(b);plot.append(b);
+    }
+    segment.append(focus,legend,plot);inspect(item.points.map(p=>Boolean(p.row)).lastIndexOf(true));
+  }
+  show(candidates[0]);return el;
+}
+function followup(actions) {
+  const box=elem("section",null,"ow-followup");
+  const title=elem("h4",t("أولوية المتابعة","Priority follow-up"));
+  box.append(title);
+  if(actions.length){
+    const [what,value,owner,proof]=actions[0];
+    box.append(elem("strong",what,"ow-follow-title"),elem("b",value,"ow-follow-value"),elem("p",owner),
+      detail(t("مصدر المتابعة","Follow-up evidence"),[elem("p",proof)]));
+    if(actions.length>1)box.append(detail(t("بنود المتابعة الأخرى","Other follow-up items")+" · "+number.format(actions.length-1),
+      actions.slice(1).map(row=>{const s=elem("article");s.append(elem("b",row[0]+" · "+row[1]),elem("p",row[2]),elem("small",row[3]));return s;})));
+  }else{
+    box.append(elem("strong",t("لا توجد متابعة مستندة إلى التقرير","No follow-up identified in the report"),"ow-follow-title"),
+      elem("p",t("لم يظهر في القراءات المتاحة بلاغ معلّق أو وحدة متبقية للفحص. راجع القرارات التشغيلية الحالية في سجل المنشأة.","Available readings identify no cases on hold or units awaiting inspection. Consult the facility decision register for current actions.")));
+  }
+  return box;
+}
+
 export function ownerWorkspace(client, site, source, selectSite) {
-  const section = elem("section", null, "client-report insight-desk");
+  const section = elem("section", null, "client-report insight-desk owner-brief");
   const sites = site ? [site] : client.facilities || [];
   const scoped = scopeRows(client, site);
   const buildingRows = new Map(sites.map(f => [f.id, scopeRows(client, f)]));
   const periods = [...new Set([...scoped, ...Array.from(buildingRows.values()).flat()]
-    .filter(r => measures.some(([key]) => key === r.metric) && monthPattern.test(r.period) && hasObservationEvidence(r))
+    .filter(r => chartMetrics.some(([key]) => key === r.metric) && monthPattern.test(r.period) && hasObservationEvidence(r))
     .map(r => r.period))].sort().reverse();
-  const header = elem("header", null, "insight-heading");
-  header.append(elem("h3", site ? t("لوحة مالك المنشأة", "Facility owner dashboard") : t("لوحة محفظة المالك", "Owner portfolio dashboard")),
-    elem("p", site?.name || client.name));
+  const header = elem("header", null, "ow-masthead");
+  const title=elem("div",null,"ow-title");
+  title.append(elem("p",site?t("تقرير المنشأة للمالك","Facility owner report"):t("تقرير محفظة المالك","Owner portfolio report")),elem("h3",site?.name||client.name));
+  header.append(title);
   const content = elem("div");
   section.append(header, content);
   if (periods.length) {
@@ -66,14 +164,16 @@ export function ownerWorkspace(client, site, source, selectSite) {
   }
   function draw(period) {
     content.replaceChildren();
-    const cards = elem("div", null, "performance-cards");
+    const lead=elem("div",null,"ow-lead");
+    const cards = elem("div", null, "ow-ledger");
     const previous = period ? new Date(Date.UTC(+period.slice(0,4), +period.slice(5,7)-2, 15)).toISOString().slice(0,7) : null;
     for (const [metric,unit] of measures.slice(0,4)) {
       const row = ownerReading(scoped, metric, unit, period);
-      const card = elem("div", null, "fm-metric");
+      if(!row)continue;
+      const card = elem("div", null, "ow-kpi");
       card.append(elem("span", metricLabel(metric)), elem("strong", readingText(row)));
       if (row) {
-        card.append(elem("small", evidence(row, source)));
+        card.append(detail(t("مصدر القياس","Measurement source"),[elem("p", evidence(row, source))]));
         const change = compareMonths(scoped, metric, previous, period);
         const previousLabel = t("مقارنة مع ", "Versus ") + previous;
         if (change.comparable) {
@@ -83,7 +183,7 @@ export function ownerWorkspace(client, site, source, selectSite) {
       }
       cards.append(card);
     }
-    content.append(cards);
+    content.append(lead,cards);
     if (!period) content.append(elem("p", t("لا تتوفر قياسات شهرية موثقة لهذا النطاق.", "No sourced monthly measurements are available for this scope.")));
     if (!site && sites.length) {
       const bills = sites.map(f => [f, ownerReading(buildingRows.get(f.id), ...measures[0], period)])
@@ -115,7 +215,7 @@ export function ownerWorkspace(client, site, source, selectSite) {
         const button = elem("button", f.name);
         button.type = "button"; button.onclick = () => selectSite(f.id); links.append(button);
       }
-      content.append(elem("h4", t("مقارنة المنشآت في الشهر المحدد", "Facilities in the selected month")), grid, links);
+      content.append(links,detail(t("سجل مؤشرات المباني","Building indicator register"),[grid]));
     }
     const actions = [];
     const supplementary = [];
@@ -134,14 +234,26 @@ export function ownerWorkspace(client, site, source, selectSite) {
         [label(f.detail.supplierServiceRegister.source) || t("كشف الخدمات", "Service register"), f.detail.supplierServiceRegister.surveyDate || t("تاريخ الكشف غير متحقق", "Survey date unverified")].join(" · ")]);
       for (const fact of ownerWorkforce(f)) staffing.push([f.name,label(fact.label),[label(fact.value),label(fact.unit)].filter(v => v !== undefined && v !== null && v !== "").join(" "),[label(fact.source), f.detail.supplierServiceRegister.surveyDate || t("تاريخ الكشف غير متحقق", "Survey date unverified")].join(" · ")]);
       const data = f.detail || {};
-      if (Number.isFinite(data.remaining) && data.remaining > 0 && client.detail?.snapshotDate && (data.inspectionSource || data.source))
+      if (Number.isFinite(data.remaining) && data.remaining > 0 && client.detail?.snapshotDate && (!period || client.detail.snapshotDate.slice(0,7)<=period) && (data.inspectionSource || data.source))
         actions.push([t("وحدات بقيت دون فحص عند الكشف", "Units awaiting inspection at survey"), f.name + " · " + number.format(data.remaining),
           t("مشغّل المنشأة · تحقّق من نتائج الزيارات اللاحقة قبل اعتبار الوحدات جاهزة.", "Facility operator · verify subsequent visit results before confirming readiness."),
           [client.detail.snapshotDate, source(data.inspectionSource || data.source)].join(" · ")]);
     }
-    content.append(elem("h4",t("ما يحتاج متابعة المالك", "Owner follow-up")));
-    content.append(actions.length ? table([t("البند", "Item"),t("النطاق والقيمة", "Scope and value"),t("المسؤول والخطوة التالية", "Owner and next step"),t("الدليل", "Evidence")],actions) :
-      elem("p",t("لم يظهر تنبيه تدعمه قياسات هذه اللوحة. راجع سجل القرارات المعتمدة للمنشأة.", "These measurements identify no supported follow-up alert. Check the facility's approved decision register.")));
+    lead.append(followup(actions));
+    const trend=reportTrend(scoped,sites,buildingRows,period,source,site?.name||client.name);
+    if(trend)lead.append(trend);
+    else {
+      const scope=elem("section",null,"ow-scope-summary");
+      scope.append(elem("h4",t("نطاق التقرير","Report scope")));
+      for(const facility of sites) {
+        const coverage=ownerPriceCoverage(facility),item=elem("div");
+        item.append(elem("b",facility.name));
+        if(coverage) item.append(elem("span",number.format(coverage.priced)+" / "+number.format(coverage.listed)+" "+t("بنود خدمة مسعّرة وموثقة","service items with sourced prices")));
+        scope.append(item);
+      }
+      scope.append(elem("small",t("لا توجد سلسلة شهرية مكتملة تدعم رسم اتجاه لهذا النطاق.","A full-month observation series is unavailable for this scope.")));
+      lead.append(scope);
+    }
     const contractSection = detail(t("تغطية تسعير الخدمات حسب المبنى","Service pricing coverage by building"),[
       elem("p",t("القيمة مجموع البنود ذات السعر السنوي الموثق فقط. لإثبات الالتزام التعاقدي راجع وثيقة العقد.", "Value sums documented annual service prices. Use signed agreements to confirm contractual commitments.")),
       contracts.length ? table([t("المبنى","Building"),t("بنود الكشف","Listed services"),t("بنود مسعّرة موثقة","Source-priced services"),t("مجموع الأسعار السنوية الموثقة","Documented annual subtotal"),t("المصدر","Source")],contracts) : elem("p",unknown())]);

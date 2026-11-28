@@ -22,7 +22,7 @@
       if (date && today) {
         period = date === today ? "today" : date < today ? "late" : "next";
       }
-      rows.push({kind, date, period, title, asset});
+      rows.push({kind, date, period, title, asset, recordId:record.id});
     }
     for (const order of board.orders) {
       if (!closed.has(order.status)) add(order, "order", order.due_on, order.summary);
@@ -294,6 +294,33 @@
     history.dataset.role = operator ? "operator" : "technician";
     box.append(mast);
     if (!operator) {
+      mast.className += " field-dispatch-mast";
+      const next = schedule[0];
+      if (next) {
+        const dispatch = create("section", undefined, "field-dispatch");
+        const located = [siteName,next.asset.name,next.asset.asset_code].filter(Boolean).join(" · ");
+        dispatch.dataset.period=next.period;
+        const meta=create("div",undefined,"field-dispatch-meta");
+        meta.append(create("p",next.date?text("أول استحقاق مفتوح","First open due item"):text("عمل يحتاج إلى تحديد الموعد","Work awaiting a due date")),
+          create("span",periods.find(([id])=>id===next.period)[1]));
+        const heading=create("h3",next.title || next.asset.name);
+        const facts=create("dl",undefined,"field-dispatch-facts");
+        for(const [label,value] of [[text("الموقع والأصل","Location and asset"),located],
+          [text("الاستحقاق","Due date"),next.date || text("غير محدد","Unscheduled")]]){
+          const pair=create("div");pair.append(create("dt",label),create("dd",value));facts.append(pair);
+        }
+        const open=button(next.kind==="order"?text("فتح أمر العمل","Open work order"):text("فتح سجل الخطة","Open plan record"),()=>{
+          openAsset(next.asset.id);
+          if(next.kind!=="order" || !next.recordId)return;
+          const codes=document.getElementById("cycle-body")?.querySelectorAll?.(".cycle-asset .cycle-row bdi") || [];
+          const code=Array.from(codes).find(node=>node.textContent===next.recordId);
+          const row=code?.closest(".cycle-row");
+          if(row){row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:"center"});}
+        },"field-dispatch-action");
+        dispatch.append(meta,heading,facts,open);mast.append(dispatch);
+      } else {
+        mast.append(create("p",text("لا توجد أعمال مفتوحة أو خطط نشطة في السجل المقروء.","The loaded record contains no open work or active plans.")));
+      }
       const agenda = create("section", undefined, "field-agenda");
       const title = text("جدول العمل الميداني", "Field schedule");
       agenda.setAttribute("aria-label", title);

@@ -324,11 +324,29 @@ export function renderOwners(ctx) {
   }
 
   const header=node('div',null,'own-header');
-  header.append(node('h2',dir?t('قيادة محفظة المالك','Owner portfolio'):t('غرفة قيادة المالك','Owner command centre')),node('p',sites.map(name).join(' · ')+(sites.length?'  |  ':'')+(asOf||'—')));
+  header.append(node('h2',sites.length===1?name(sites[0]):t('محفظة المنشآت','Property portfolio')),node('p',t('المنشآت ضمن النطاق','Facilities in scope')+' · '+n(sites.length)+'  |  '+asOf));
   root.append(header);
+  const brief=node('div',null,'own-brief');
+  const lead=decisions[0];
+  if(lead){
+    const card=actions('',()=>open(actionTitle,[lead],mapDecision),'own-lead');
+    card.append(node('small',t('أولوية القرار','Priority decision')+' · '+tr(lead.priority)),node('strong',title(lead)),node('span',site(lead)+' · '+pick(lead,'owner',en)+' · '+(lead.dueDate||'—')));
+    brief.append(card);
+  }
+  const periods=hist.filter(p=>p.availableNights>0 && Number.isFinite(p.soldNights) && p.soldNights>=0 && p.soldNights<=p.availableNights).slice(-6);
+  if(periods.length){
+    const latest=periods.at(-1),label=t('إشغال الوحدات','Unit occupancy');
+    const trend=actions('',()=>open(label,periods.flatMap(p=>p.records),r=>({[c.site]:site(r),[c.period]:r.period,[t('ليالٍ مبيعة','Sold nights')]:r.soldNights,[t('ليالٍ متاحة','Available nights')]:r.availableNights,[label]:pct(r.soldNights*100/r.availableNights),[t('حتى تاريخ','Through')]:r.through||'—'})),'own-trend');
+    const bars=node('div',null,'own-spark');bars.setAttribute('aria-hidden','true');
+    for(const p of periods){const bar=node('i');bar.style.setProperty('--height',(100*p.soldNights/p.availableNights)+'%');bars.append(bar);}
+    trend.append(node('small',label),node('strong',pct(100*latest.soldNights/latest.availableNights)),bars,node('span',periods[0].period+' – '+latest.period));brief.append(trend);
+  }
+  root.append(brief);
   const viable=units.length && units.length===model.knownUnits.length;
+  const readiness=metric(t('جاهزية الوحدات','Unit readiness'),viable?pct(model.available.length*100/units.length):'—',t('الوحدات الجاهزة والمشغولة','Ready and occupied units'),units,mapUnit);
+  if(viable){readiness.classList.add('own-readiness');readiness.style.setProperty('--readiness',(100*model.available.length/units.length)+'%');}
   const metrics=node('div',null,'own-metrics');
-  metrics.append(metric(t('جاهزية الوحدات','Unit readiness'),viable?pct(model.available.length*100/units.length):'—',t('الوحدات الجاهزة والمشغولة','Ready and occupied units'),units,mapUnit),metric(t('أصول مسجلة','Registered assets'),n(assets.length),t('السجل الفني','Technical register'),assets,mapAsset),metric(t('أوامر عمل متأخرة','Overdue work orders'),n(model.overdue.length),t('مفتوحة بعد الاستحقاق','Open past due date'),model.overdue,mapJob),metric(actionTitle,n(decisions.length),t('قائمة القرار','Decision queue'),decisions,mapDecision));
+  metrics.append(readiness,metric(t('أصول مسجلة','Registered assets'),n(assets.length),t('السجل الفني','Technical register'),assets,mapAsset),metric(t('أوامر عمل متأخرة','Overdue work orders'),n(model.overdue.length),t('مفتوحة بعد الاستحقاق','Open past due date'),model.overdue,mapJob),metric(actionTitle,n(decisions.length),t('قائمة القرار','Decision queue'),decisions,mapDecision));
   root.append(metrics);
   const menu=node('div',null,'own-tabs'),grid=node('div',null,'own-grid');menu.setAttribute('role','group');menu.setAttribute('aria-label',t('أقسام لوحة المالك','Owner dashboard views'));
   const views=[

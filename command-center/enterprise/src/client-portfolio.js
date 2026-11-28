@@ -200,8 +200,7 @@ export function setupClientPortfolio(db, workspace) {
       const rates=elem("a",t("تسعير الليالي","Nightly pricing"));rates.href="#"+target;
       rates.onclick=e=>{e.preventDefault();goToPanel(target);};quick.append(rates);
     }
-    picker.after(quick);
-    quick.after(ownerWorkspace(client,site,source,selectSite));
+    panel.append(ownerWorkspace(client,site,source,selectSite),quick);
     const clientPilot=client.detail?.pilot;
     if(clientPilot){
       const group=reportingPeriods().find(g=>g.key===JSON.stringify([clientPilot.start,clientPilot.end,clientPilot.timezone]));
@@ -248,8 +247,9 @@ export function setupClientPortfolio(db, workspace) {
       if(!clients.length)return;
       const initialSite=building()?.value;
       const matched=clients.find(c=>c.facilities?.some(f=>f.id===initialSite));
-      const initial=matched || clients.find(c=>c.observations?.length) || clients[0];
-      const allClients=clients.length>1 && location.hash!=="#client-portfolio";
+      const operational=clients.filter(c=>!c.detail?.simulation && c.detail?.classification!=="internal_demo" && c.classification!=="internal_demo");
+      const initial=matched || operational.find(c=>c.observations?.length) || operational[0] || clients[0];
+      const allClients=clients.length>1 && (workspace==="portfolio" || location.hash==="#facility-pilot") && location.hash!=="#client-portfolio";
       const pilotEntry=location.hash==="#facility-pilot" && !allClients;
       if(workspace==="owner-portfolio"){
         showClient(initial.id);
