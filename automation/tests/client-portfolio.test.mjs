@@ -24,3 +24,13 @@ test("never rebuild booking revenue, reviews or maintenance from building sums",
     assert.deepEqual(scopeRows(client(data("a",3,key),data("b",2,key))),[]);
   }
 });
+test("each source reference and all candidate bills are checked before deriving a portfolio total",()=>{
+  const fullA=data("a",3),fullB=data("b",2);
+  for(const extra of [{locator:null},{source:" "},{locator:"   "},{unit:"kWh"},{value:null}]){
+    assert.deepEqual(scopeRows(client(fullA,{...fullB,...extra})),[]);
+    assert.deepEqual(scopeRows(client(fullA,fullB,{...fullB,...extra})),[]);
+  }
+  assert.deepEqual(scopeRows(client(fullA,fullB,{...fullB,range:["2000-02-01","2000-02-10"]})),[]);
+  const [total]=scopeRows(client({...fullA,range:["2000-02-01","2000-02-29"]},{...fullB,range:"2000-02-01/2000-02-29"}));
+  assert.equal(total.value,5);
+});

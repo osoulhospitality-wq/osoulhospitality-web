@@ -1,6 +1,6 @@
 import {compareMonths} from "./management-history.js";
 import {uiText as t} from "./locale.js";
-import {elem, detail, table, select, scopeRows, metricLabel, unitLabel} from "./client-reports.js";
+import {elem, detail, table, select, scopeRows, fullPeriod, hasObservationEvidence, metricLabel, unitLabel} from "./client-reports.js";
 
 const number = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits: 2});
 const unknown = () => t("غير متحقق", "Unverified");
@@ -17,7 +17,7 @@ export function ownerReading(rows, metric, unit, period) {
   const matches = rows.filter(r => r.period === period && r.metric === metric);
   if (matches.length !== 1) return null;
   const row = matches[0];
-  return row.unit === unit && Number.isFinite(row.value) && row.source && row.locator ? row : null;
+  return row.unit === unit && Number.isFinite(row.value) && hasObservationEvidence(row) ? row : null;
 }
 export function ownerPriceCoverage(site) {
   const register = site.detail?.supplierServiceRegister;
@@ -52,7 +52,7 @@ export function ownerWorkspace(client, site, source, selectSite) {
   const scoped = scopeRows(client, site);
   const buildingRows = new Map(sites.map(f => [f.id, scopeRows(client, f)]));
   const periods = [...new Set([...scoped, ...Array.from(buildingRows.values()).flat()]
-    .filter(r => measures.some(([key]) => key === r.metric) && monthPattern.test(r.period) && r.source && r.locator)
+    .filter(r => measures.some(([key]) => key === r.metric) && monthPattern.test(r.period) && hasObservationEvidence(r))
     .map(r => r.period))].sort().reverse();
   const header = elem("header", null, "insight-heading");
   header.append(elem("h3", site ? t("لوحة مالك المنشأة", "Facility owner dashboard") : t("لوحة محفظة المالك", "Owner portfolio dashboard")),
@@ -86,7 +86,7 @@ export function ownerWorkspace(client, site, source, selectSite) {
     if (!period) content.append(elem("p", t("لا تتوفر قياسات شهرية موثقة لهذا النطاق.", "No sourced monthly measurements are available for this scope.")));
     if (!site && sites.length) {
       const bills = sites.map(f => [f, ownerReading(buildingRows.get(f.id), ...measures[0], period)])
-        .filter(([,row]) => row && row.value >= 0 && (!row.range || row.range === period));
+        .filter(([,row]) => row && row.value >= 0 && fullPeriod(row));
       if (bills.length > 1) {
         const figure = elem("figure", null, "fm-chart-card");
         const bars = elem("div", null, "client-bars");
@@ -130,8 +130,8 @@ export function ownerWorkspace(client, site, source, selectSite) {
       const coverage = ownerPriceCoverage(f);
       if (coverage) contracts.push([f.name, number.format(coverage.listed), number.format(coverage.priced),
         coverage.annual === null ? unknown() : number.format(coverage.annual) + " " + unitLabel("SAR"),
-        label(f.detail.supplierServiceRegister.source) || t("كشف الخدمات", "Service register")]);
-      for (const fact of ownerWorkforce(f)) staffing.push([f.name,label(fact.label),[label(fact.value),label(fact.unit)].filter(v => v !== undefined && v !== null && v !== "").join(" "),label(fact.source)]);
+        [label(f.detail.supplierServiceRegister.source) || t("كشف الخدمات", "Service register"), f.detail.supplierServiceRegister.surveyDate || t("تاريخ الكشف غير متحقق", "Survey date unverified")].join(" · ")]);
+      for (const fact of ownerWorkforce(f)) staffing.push([f.name,label(fact.label),[label(fact.value),label(fact.unit)].filter(v => v !== undefined && v !== null && v !== "").join(" "),[label(fact.source), f.detail.supplierServiceRegister.surveyDate || t("تاريخ الكشف غير متحقق", "Survey date unverified")].join(" · ")]);
       const data = f.detail || {};
       if (Number.isFinite(data.remaining) && data.remaining > 0 && client.detail?.snapshotDate && (data.inspectionSource || data.source))
         actions.push([t("وحدات بقيت دون فحص عند الكشف", "Units awaiting inspection at survey"), f.name + " · " + number.format(data.remaining),

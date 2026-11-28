@@ -50,3 +50,14 @@ test("owner can change report month and open a building from bills without cross
   const individual = render(a).flat().map(n => n.textContent || "").join(" ");
   assert.match(individual,/Versus 2025-05 · -270 SAR/); assert.match(individual,/30 SAR/); assert.doesNotMatch(individual,/90 SAR|999|Facility B/);
 });
+test("explicit complete billing months are charted and missing references never validate a KPI",()=>{
+  const [a,b]=[site("A"),site("B")];
+  const full={range:["2025-06-01","2025-06-30"]};
+  const client={name:"Example",detail:{portfolioCode:"all"},facilities:[a,b],observations:[row("A",10,full),row("B",20,full)]};
+  const render=()=>ownerWorkspace(client,null,id=>id,()=>{}).flat();
+  assert.equal(render().filter(n=>n.className==="client-bar").length,2);
+  client.observations[1].locator=" ";
+  const nodes=render();
+  assert.equal(nodes.filter(n=>n.className==="client-bar").length,0);
+  assert.ok(!nodes.some(n=>n.textContent?.includes("30 SAR")));
+});

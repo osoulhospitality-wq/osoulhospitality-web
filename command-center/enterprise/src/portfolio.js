@@ -7,7 +7,7 @@ const PAGE_SIZE = 8;
 const meta = () => t("لقطة تراكمية حتى وقت القراءة من سجلات المنشآت والأصول وأوامر العمل وخطط الصيانة. الأوامر المفتوحة تشمل قيد التنفيذ. تاريخ آخر أمر هو تاريخ إنشائه بتوقيت الرياض.",
   "Cumulative snapshot at read time from facilities, assets, work orders and maintenance plans. Outstanding orders include work in progress. The latest order date is its creation date in Riyadh time.");
 
-export async function hasPortfolioAccess(client, organization, signal) {
+async function portfolioRole(client, organization, signal) {
   if (!organization || signal.aborted) return false;
   const user = await client.auth.getUser();
   if (user.error || !user.data?.user?.id || signal.aborted) return false;
@@ -17,7 +17,11 @@ export async function hasPortfolioAccess(client, organization, signal) {
     .abortSignal(signal).maybeSingle();
   if (error) throw new Error("Membership read failed");
   return !signal.aborted && data?.organization_id === organization && data.user_id === userId
-    && data.active === true && ["owner","approver"].includes(data.role);
+    && data.active === true && ["owner","approver"].includes(data.role) ? data.role : null;
+}
+
+export async function hasPortfolioAccess(client,organization,signal) {
+  return Boolean(await portfolioRole(client,organization,signal));
 }
 
 export function orderDensity(outstanding, assets) {
@@ -169,8 +173,9 @@ export function setupPortfolio(client, dashboardFirst=false) {
     status.textContent=t("جارٍ التحقق من الصلاحية وقراءة منشآت الصفحة…","Checking access and loading this page of facilities…");
     refresh.disabled=true;
     try {
-      if (!await hasPortfolioAccess(client,org,signal)) throw new Error("Access unavailable");
-      if (dashboardFirst) void showManagementRegisters(registers,client,org,signal).catch(()=>{
+      const role=await portfolioRole(client,org,signal);
+      if (!role) throw new Error("Access unavailable");
+      if (dashboardFirst) void showManagementRegisters(registers,client,org,signal,role).catch(()=>{
         if(!signal.aborted) registers.textContent=t("تعذرت قراءة سجلات الإدارة.","Management registers unavailable.");
       });
       const result=await portfolioPage(client,org,cursors[plannedPage],signal);

@@ -51,7 +51,9 @@ try {
   const client = await syntheticId(clientInsert,[org,"Client",contract]);
   await expectSqlError(db.query(clientInsert,[org,"Wrong contract",otherContract]),"23505"); // repeated code
   await expectSqlError(db.query("insert into private.fm_clients(organization_id,name,code,contract_id) values($1,'Test','OTHER',$2)",[org,otherContract]),"23503");
-  await syntheticId(clientInsert,[other,"Other client",otherContract]);
+  const otherClient = await syntheticId(clientInsert,[other,"Other client",otherContract]);
+  const otherOwner = randomUUID();
+  await db.query("insert into public.organization_members values ($1,$2,'owner',true)",[other,otherOwner]);
   const sites = [];
   for (let i=1; i<=4; i++) {
     const facility = await syntheticId("insert into public.facilities(organization_id,name) values($1,$2)",[org,"Building "+i]);
@@ -69,7 +71,10 @@ try {
   await expectSqlError(db.query(addSigned,[org,client,false," a-1 ",null,null]),"23505");
   await expectSqlError(db.query(addSigned,[org,client,false,"MISSING-CURRENCY",10,null]),"23514");
   await expectSqlError(db.query(addSigned,[other,client,false,"WRONG-ORG",null,null]),"23503");
+  const otherSigned = await syntheticId(addSigned,[other,otherClient,false,"O-1",10,"SAR"]);
+  await db.query("insert into private.fm_client_sites(organization_id,client_id,facility_id,code) values($1,$2,$3,'OUT')",[other,otherClient,outside]);
   const scope="insert into private.fm_signed_agreement_sites(organization_id,client_id,agreement_id,facility_id,site_code) values($1,$2,$3,$4,$5)";
+  await db.query(scope,[other,otherClient,otherSigned,outside,"OUT"]);
   await db.query(scope,[org,client,umbrella,sites[0],"B1"]);
   await db.query(scope,[org,client,umbrella,sites[1],"B2"]);
   await db.query(scope,[org,client,addon,sites[0],"B1"]);
@@ -88,6 +93,11 @@ try {
   assert.deepEqual(new Set(documents.find(d=>d.is_umbrella).facility_ids),new Set(sites.slice(0,2)));
   assert.deepEqual(documents.find(d=>!d.is_umbrella).facility_ids,[sites[0]]);
   assert.deepEqual(await signed(other),[]);
+  await db.query("select set_config('qa.user',$1,false)",[otherOwner]);
+  const foreignDocuments = await signed(other);
+  assert.deepEqual(foreignDocuments.map(d=>[d.id,d.facility_ids]),[[otherSigned,[outside]]]);
+  assert.deepEqual(await signed(org),[]);
+  await db.query("select set_config('qa.user',$1,false)",[user]);
   await expectSqlError(db.query("update private.fm_signed_agreements set annual_value=1"),"42501");
   await expectSqlError(db.query(scope,[org,client,addon,sites[2],"B3"]),"42501");
   const [record] = await read(org);
