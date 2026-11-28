@@ -94,8 +94,8 @@
         {id:productB,sku:"CLN-002",name:tr("منظف أرضيات مركز — تجريبي", "Concentrated floor cleaner — sample"),supplierId:supplierB,category:tr("مواد نظافة", "Cleaning supplies"),packPrice:28,standardQty:5,unit:tr("لتر", "litre"),moq:12}
       ],
       quotes:[
-        {id:uid(),productId:productA,supplierId:supplierA,quantity:10,packPrice:92,discount:50,delivery:0,taxRate:15,validUntil:"2026-09-30"},
-        {id:uid(),productId:productB,supplierId:supplierB,quantity:40,packPrice:28,discount:0,delivery:100,taxRate:15,validUntil:"2026-09-15"}
+        {id:uid(),productId:productA,supplierId:supplierA,quantity:10,packPrice:92,discount:50,delivery:0,taxRate:15,comparisonScope:"DEMO-CLN-RUH-01",validUntil:"2026-09-30"},
+        {id:uid(),productId:productB,supplierId:supplierB,quantity:40,packPrice:28,discount:0,delivery:100,taxRate:15,comparisonScope:"DEMO-CLN-RUH-01",validUntil:"2026-09-15"}
       ],
       contracts:[
         {id:uid(),name:tr("صيانة مصعد — تجريبي", "Lift maintenance — sample"),supplierId:supplierC,building:tr("مبنى نموذجي", "Example building"),value:42000,endDate:"2026-11-30",noticeDays:90,probability:4,impact:4,risk:tr("قطع رئيسية مستثناة دون قائمة أسعار معتمدة", "Major parts are excluded and have no agreed price list"),status:"open"},
@@ -127,11 +127,8 @@
   const supplier = id => state.suppliers.find(item => item.id === id);
   const product = id => state.products.find(item => item.id === id);
   const normalizedProductPrice = item => Number(item.packPrice) / Number(item.standardQty || 1);
-  const quoteTotal = item => ((Number(item.packPrice) * Number(item.quantity)) - Number(item.discount || 0) + Number(item.delivery || 0)) * (1 + Number(item.taxRate || 0) / 100);
-  const quoteUnit = item => {
-    const linkedProduct = product(item.productId);
-    return linkedProduct ? quoteTotal(item) / (Number(item.quantity) * Number(linkedProduct.standardQty || 1)) : 0;
-  };
+  const riyadhDay = () => new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Riyadh"}).format(new Date());
+  const compareQuotes = () => OsoulQuoteComparison.compare(state.quotes, state.products, state.suppliers, riyadhDay());
   const riskScore = contract => Number(contract.probability) * Number(contract.impact);
   const riskLevel = score => score >= 20 ? "critical" : score >= 12 ? "high" : score >= 6 ? "medium" : score >= 2 ? "low" : "note";
   const riskLabel = score => ({critical:tr("حرج", "Critical"), high:tr("مرتفع", "High"), medium:tr("متوسط", "Medium"), low:tr("منخفض", "Low"), note:tr("ملاحظة", "Note")}[riskLevel(score)]);
@@ -332,7 +329,7 @@
       return `<div class="health-row"><span><i class="status-dot ${info.className}"></i>${info.label}</span><div class="health-track"><i class="${info.className}" style="width:${percent}%"></i></div><b>${metrics.counts[status]}</b></div>`;
     }).join("");
     const categories = ["strategy", "client", "compliance", "safety", "partnership", "general"].map(category => ({category, count:requests.filter(issue => requestCategory(issue) === category).length})).filter(item => item.count);
-    $("#deliveryHealth").innerHTML = metrics.total ? `<div class="success-gauge" style="--success:${metrics.success}"><div><b>${metrics.success}%</b><span>${tr("نجاح", "success")}</span></div></div><div class="health-breakdown">${statusRows}</div><div class="category-pills">${categories.map(item => `<span>${categoryInfo(item.category).label}<b>${item.count}</b></span>`).join("")}</div>` : empty(tr("لم تصل طلبات تشغيلية بعد.", "No operational requests yet."));
+    $("#deliveryHealth").innerHTML = metrics.total ? `<div class="success-gauge" style="--completion-percent:${metrics.success}"><div><b>${metrics.success}%</b><span>${tr("نجاح", "success")}</span></div></div><div class="health-breakdown">${statusRows}</div><div class="category-pills">${categories.map(item => `<span>${categoryInfo(item.category).label}<b>${item.count}</b></span>`).join("")}</div>` : empty(tr("لم تصل طلبات تشغيلية بعد.", "No operational requests yet."));
 
     const attention = requests.filter(issue => ["failed", "processing", "new", "conflict"].includes(requestStatus(issue)) || requestFlags(issue).overdue || requestFlags(issue).stale).sort((a, b) => {
       const order = {conflict:0, failed:1, processing:2, new:3};
@@ -458,12 +455,13 @@
     const expired = state.contracts.filter(contract => daysTo(contract.endDate) < 0);
     const expiring = state.contracts.filter(contract => daysTo(contract.endDate) >= 0 && daysTo(contract.endDate) <= 120).sort((a, b) => a.endDate.localeCompare(b.endDate));
     const risks = state.contracts.filter(contract => riskScore(contract) >= 6).sort((a, b) => riskScore(b) - riskScore(a));
-    const potential = savings().reduce((total, item) => total + item.saving, 0);
+    const savingRows = savings();
+    const potential = savingRows.reduce((total, item) => total + item.saving, 0);
     $("#kpis").innerHTML = [
       [tr("الموردون المعتمدون", "Approved suppliers"), state.suppliers.filter(item => item.status === "approved").length, `${tr("من أصل ", "of ")}${state.suppliers.length}`],
-      [tr("بنود الأسعار", "Price records"), state.products.length, "Product Master"],
-      [tr("عقود تستحق ≤120 يوم", "Contracts expiring within 120 days or already expired"), expiring.length + expired.length, expired.length ? `${expired.length}${tr(" منتهية • ", " expired • ")}${expiring.length}${tr(" قادمة", " upcoming")}` : tr("تحتاج مراجعة مبكرة", "Review renewal dates")],
-      [tr("توفير محتمل", "Potential savings"), money(potential), tr("غير محقق حتى الاعتماد", "Subject to approval")]
+      [tr("بنود الأسعار", "Price records"), state.products.length, tr("سجل المنتجات", "Product register")],
+      [tr("عقود منتهية أو تنتهي خلال 120 يومًا", "Contracts expired or due within 120 days"), expiring.length + expired.length, expired.length ? `${expired.length}${tr(" منتهية • ", " expired • ")}${expiring.length}${tr(" قادمة", " upcoming")}` : tr("تحتاج مراجعة مبكرة", "Review renewal dates")],
+      [tr("فرق أسعار العروض", "Quote price spread"), savingRows.length ? money(potential) : "—", tr("فرق أسعار العروض السارية", "Price spread across valid quotes")]
     ].map(item => `<article class="kpi"><small>${item[0]}</small><b>${item[1]}</b><span>${item[2]}</span></article>`).join("");
     const watchedContracts = [...expired, ...expiring];
     $("#expiryList").innerHTML = watchedContracts.length ? watchedContracts.map(contract => {
@@ -471,8 +469,7 @@
       return `<div class="list-row"><div><b>${escape(contract.name)}</b><small>${escape(contract.building)} • ${escape(supplier(contract.supplierId)?.name || "—")}</small></div><span class="badge ${remaining < 60 ? "high" : "medium"}">${remaining < 0 ? `${tr("منتهي منذ ", "Expired · days since expiry: ")}${Math.abs(remaining)}${tr(" يوم", " d")}` : `${remaining}${tr(" يوم", " d")}`}</span></div>`;
     }).join("") : empty(tr("لا توجد عقود قريبة.", "No upcoming or expired contracts."));
     $("#riskList").innerHTML = risks.length ? risks.map(contract => `<div class="list-row"><div><b>${escape(contract.risk || contract.name)}</b><small>${escape(contract.name)} • ${tr("الإجراء: مراجعة المختص", "Action: specialist review")}</small></div><span class="badge ${riskLevel(riskScore(contract))}">${riskLabel(riskScore(contract))} ${riskScore(contract)}</span></div>`).join("") : empty(tr("لا توجد مخاطر مفتوحة.", "No open risks."));
-    const savingRows = savings();
-    $("#savingList").innerHTML = table([tr("المنتج", "Product"), tr("أفضل مورد", "Best-priced supplier"), tr("سعر الوحدة", "Unit price"), tr("التوفير المحتمل", "Potential savings")], savingRows.map(item => `<tr><td>${escape(item.name)}</td><td>${escape(item.supplier)}</td><td class="money">${money(item.best)}</td><td class="money positive">${money(item.saving)}</td></tr>`));
+    $("#savingList").innerHTML = table([tr("المنتج", "Product"), tr("المورد الأقل سعرًا", "Lowest-priced supplier"), tr("سعر الوحدة", "Unit price"), tr("الفرق بين العرضين", "Price spread")], savingRows.map(item => `<tr><td>${escape(item.name)}</td><td>${escape(item.supplier)}</td><td class="money">${money(item.best)}</td><td class="money positive">${money(item.saving)}</td></tr>`));
   }
 
   function renderSuppliers() {
@@ -488,15 +485,19 @@
   }
 
   function renderQuotes() {
-    const grouped = {};
-    state.quotes.forEach(item => (grouped[item.productId] ??= []).push(item));
-    const rows = Object.values(grouped).flatMap(group => {
-      const best = Math.min(...group.map(quoteUnit));
-      return group.sort((a, b) => quoteUnit(a) - quoteUnit(b)).map(item => {
-        const linkedProduct = product(item.productId), unit = quoteUnit(item);
-        return `<tr><td>${escape(linkedProduct?.name || tr("منتج محذوف", "Deleted product"))}</td><td>${escape(supplier(item.supplierId)?.name || "—")}</td><td>${item.quantity}</td><td class="money">${money(quoteTotal(item))}</td><td class="money"><b>${money(unit)}</b> / ${escape(linkedProduct?.unit || tr("وحدة", "unit"))}</td><td>${unit === best ? tr("<span class=\"badge\">الأفضل سعريًا</span>", "<span class=\"badge\">Lowest price</span>") : tr("<span class=\"badge review\">راجع الجودة</span>", "<span class=\"badge review\">Review quality</span>")}</td><td>${date(item.validUntil)}</td><td><button class="danger-button" data-delete="quotes" data-id="${item.id}">${tr("حذف", "Delete")}</button></td></tr>`;
-      });
-    });
+    const labels = {
+      incomplete:tr("البيانات أو نطاق المقارنة غير مكتمل", "Incomplete data or comparison scope"),
+      expired:tr("انتهت الصلاحية", "Expired"),
+      minimum:tr("أقل من الحد الأدنى للطلب", "Below minimum order"),
+      unmatched:tr("ينقص عرض مماثل من مورد آخر", "Awaiting a comparable supplier"),
+      higher:tr("سعر أعلى", "Higher price"),
+      tie:tr("تعادل في أقل سعر", "Tied lowest price"),
+      lowest:tr("الأقل سعرًا ضمن النطاق", "Lowest within scope")
+    };
+    const asOf = $("#quoteAsOf")?.value || riyadhDay();
+    const comparison = OsoulQuoteComparison.compare(state.quotes, state.products, state.suppliers, asOf);
+    const rows = comparison.rows.map(({quote:item, product:linkedProduct, total, unitPrice, status}) =>
+      `<tr><td>${escape(linkedProduct?.name || "—")}</td><td>${escape(supplier(item.supplierId)?.name || "—")}</td><td>${escape(item.quantity)}</td><td class="money">${total == null ? "—" : money(total)}</td><td class="money">${unitPrice == null ? "—" : money(unitPrice)} / ${escape(linkedProduct?.unit || "—")}</td><td><span class="badge ${status === "lowest" ? "" : "review"}">${labels[status]}</span></td><td>${OsoulQuoteComparison.isDate(item.validUntil) ? date(item.validUntil) : "—"}</td><td><button class="danger-button" data-delete="quotes" data-id="${escape(item.id)}">${tr("حذف", "Delete")}</button></td></tr>`);
     $("#quoteTable").innerHTML = table([tr("المنتج", "Product"), tr("المورد", "Supplier"), tr("الكمية", "Quantity"), tr("الإجمالي شامل الضريبة", "Total including tax"), tr("سعر الوحدة", "Unit price"), tr("التوصية", "Recommendation"), tr("الصلاحية", "Valid until"), ""], rows);
   }
 
@@ -525,12 +526,12 @@
   }
 
   function savings() {
-    const groups = {};
-    state.quotes.forEach(item => (groups[item.productId] ??= []).push(item));
-    return Object.values(groups).filter(group => group.length > 1).map(group => {
-      const sorted = group.map(item => ({item, unit:quoteUnit(item)})).sort((a, b) => a.unit - b.unit), linkedProduct = product(group[0].productId), quantity = Math.max(...group.map(item => Number(item.quantity) * Number(linkedProduct?.standardQty || 1)));
-      return {name:linkedProduct?.name || "—", supplier:supplier(sorted[0].item.supplierId)?.name || "—", best:sorted[0].unit, saving:(sorted.at(-1).unit - sorted[0].unit) * quantity};
-    });
+    return compareQuotes().results.map(({lowest, tied, spread}) => ({
+      name:lowest.product.name,
+      supplier:tied ? tr("تعادل", "Tied") : supplier(lowest.quote.supplierId)?.name || "—",
+      best:lowest.unitPrice,
+      saving:spread
+    }));
   }
 
   function download(filename, body, type = "application/json") {
@@ -629,6 +630,9 @@
     history.replaceState(null, "", `#${name}`);
     window.scrollTo({top:0, behavior:"smooth"});
   }
+
+  if ($("#quoteAsOf")) $("#quoteAsOf").value = riyadhDay();
+  $("#quoteAsOf")?.addEventListener("change", renderQuotes);
 
   document.addEventListener("click", event => {
     const nav = event.target.closest("[data-view]");

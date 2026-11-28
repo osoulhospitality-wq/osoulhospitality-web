@@ -10,6 +10,7 @@ const {PGlite} = await import(entry);
 const db = new PGlite();
 const org = randomUUID(), other = randomUUID(), user = randomUUID();
 const read = async (id) => (await db.query("select public.fm_client_portfolio($1) as result", [id])).rows[0].result;
+const signed = async (id) => (await db.query("select public.fm_signed_client_agreements($1) as result",[id])).rows[0].result;
 const syntheticId = async (query, args) => (await db.query(query + " returning id",args)).rows[0].id;
 async function expectSqlError(promise, code) {
   await assert.rejects(promise, error => error.code === code);
@@ -40,6 +41,7 @@ try {
       using(private.current_org_role(organization_id) is not null);
   `);
   await db.exec(await readFile(new URL("../../supabase/migrations/20261128155212_client_contract_portfolio.sql",import.meta.url),"utf8"));
+  await db.exec(await readFile(new URL("../../supabase/migrations/20261128195000_signed_client_agreement_scope.sql",import.meta.url),"utf8"));
   await db.query("insert into public.organizations values ($1),($2)",[org,other]);
   await db.query("insert into public.organization_members values ($1,$2,'owner',true)",[org,user]);
   const contractInsert = "insert into private.fm_client_contracts(organization_id,name,evidence_note) values($1,$2,'Source requested')";
@@ -59,6 +61,21 @@ try {
   }
   const outside = await syntheticId("insert into public.facilities(organization_id,name) values($1,'Unrelated building')",[other]);
   await expectSqlError(db.query("insert into private.fm_client_sites(organization_id,client_id,facility_id,code) values($1,$2,$3,'B5')",[org,client,outside]),"23503");
+  // All writes here target the isolated ephemeral Postgres fixture.
+  const addSigned="insert into private.fm_signed_agreements(organization_id,client_id,is_umbrella,agreement_number,name,evidence_reference,signed_on,status,annual_value,currency) values($1,$2,$3,$4,'Test agreement','Test signed document','2026-11-01','active',$5,$6)";
+  const umbrella=await syntheticId(addSigned,[org,client,true,"U-1",125,"SAR"]);
+  const addon=await syntheticId(addSigned,[org,client,false,"A-1",30,"SAR"]);
+  await expectSqlError(db.query(addSigned,[org,client,true,"U-2",null,null]),"23505");
+  await expectSqlError(db.query(addSigned,[org,client,false," a-1 ",null,null]),"23505");
+  await expectSqlError(db.query(addSigned,[org,client,false,"MISSING-CURRENCY",10,null]),"23514");
+  await expectSqlError(db.query(addSigned,[other,client,false,"WRONG-ORG",null,null]),"23503");
+  const scope="insert into private.fm_signed_agreement_sites(organization_id,client_id,agreement_id,facility_id,site_code) values($1,$2,$3,$4,$5)";
+  await db.query(scope,[org,client,umbrella,sites[0],"B1"]);
+  await db.query(scope,[org,client,umbrella,sites[1],"B2"]);
+  await db.query(scope,[org,client,addon,sites[0],"B1"]);
+  await expectSqlError(db.query(scope,[org,client,addon,sites[0],"B1"]),"23505");
+  await expectSqlError(db.query(scope,[org,client,addon,sites[2],"B2"]),"23503");
+  await expectSqlError(db.query(scope,[org,client,addon,outside,"B1"]),"23503");
   const observation = "insert into private.fm_client_observations(organization_id,client_id,facility_id,building_code,period,metric,value,unit,source,locator) values($1,$2,$3,$4,$5,'invoice',$6,'SAR','ledger','sheet1')";
   await db.query(observation,[org,client,sites[0],"B1","2026-01",125.5]);
   await db.query(observation,[org,client,null,"portfolio","2026-01",125.5]);
@@ -66,6 +83,13 @@ try {
   await expectSqlError(db.query(observation,[org,client,sites[0],"B1","2026-01",999]),"23505");
   await db.query("select set_config('qa.user',$1,false)",[user]);
   await db.exec("set role authenticated; set qa.aal='aal2'");
+  const documents=await signed(org);
+  assert.equal(documents.length,2);
+  assert.deepEqual(new Set(documents.find(d=>d.is_umbrella).facility_ids),new Set(sites.slice(0,2)));
+  assert.deepEqual(documents.find(d=>!d.is_umbrella).facility_ids,[sites[0]]);
+  assert.deepEqual(await signed(other),[]);
+  await expectSqlError(db.query("update private.fm_signed_agreements set annual_value=1"),"42501");
+  await expectSqlError(db.query(scope,[org,client,addon,sites[2],"B3"]),"42501");
   const [record] = await read(org);
   assert.equal(record.contract.id,contract);
   assert.equal(record.status,"review");
@@ -79,20 +103,24 @@ try {
   await expectSqlError(db.query("update private.fm_client_contracts set status='active' where id=$1",[contract]),"42501");
   await db.exec("set qa.aal='aal1'");
   assert.deepEqual(await read(org),[]);
+  assert.deepEqual(await signed(org),[]);
   await db.exec("set qa.aal='aal2'");
   for (const role of ["approver","analyst","viewer"]) {
     await db.exec("reset role");
     await db.query("update public.organization_members set role=$1 where user_id=$2",[role,user]);
     await db.exec("set role authenticated");
     assert.deepEqual(await read(org),[],role+" should not see owner history");
+    assert.deepEqual(await signed(org),[]);
   }
   await db.exec("reset role");
   await db.query("update public.organization_members set role='owner',active=false where user_id=$1",[user]);
   await db.exec("set role authenticated");
   assert.deepEqual(await read(org),[]);
+  assert.deepEqual(await signed(org),[]);
   await db.exec("set role anon");
   await expectSqlError(read(org),"42501");
-  console.log("Client contract portfolio PASS: 4 sites, 2 historical scope levels, scoped foreign keys, duplicate prevention, owner read-only access, other tenant, MFA and membership boundaries.");
+  await expectSqlError(signed(org),"42501");
+  console.log("Client contract portfolio PASS: umbrella and additional signed agreements, per-building links, validated currencies, 4 sites, 2 historical scope levels, scoped foreign keys, duplicate prevention, owner read-only access, other tenant, MFA and membership boundaries.");
 } finally {
   await db.close();
 }

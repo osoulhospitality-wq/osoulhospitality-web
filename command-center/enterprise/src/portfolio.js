@@ -1,4 +1,5 @@
 import {portfolioVisuals, goToPanel} from "./visual-dashboard.js";
+import {showManagementRegisters} from "./portfolio-agreements.js";
 import {mountAgentActivity} from "./agent-activity.js";
 import {uiText as t} from "./locale.js";
 
@@ -149,13 +150,14 @@ export function setupPortfolio(client, dashboardFirst=false) {
   const history=cell("div");
   history.dataset.osoulHistory="portfolio";
   history.hidden=!dashboardFirst;
-  panel.append(cell("summary",title),history,info,status,data,controls);
+  const registers=cell("div");
+  panel.append(cell("summary",title),registers,history,info,status,data,controls);
   const resetCouncil = mountAgentActivity(panel, () => refresh.click());
-  if (dashboardFirst) document.querySelector("#fm-facility").before(panel);
+  if (dashboardFirst) (document.getElementById("client-portfolio") || document.getElementById("fm-facility")).before(panel);
   else document.querySelector("#contract-register").after(panel);
   let organization="",epoch=0,request=null,cursors=[""],page=0,following=null,output=null;
   function resetOutput() {
-    output=null;following=null;data.replaceChildren();status.textContent="";
+    output=null;following=null;data.replaceChildren();registers.replaceChildren();status.textContent="";
     print.disabled=sheet.disabled=next.disabled=previous.disabled=true;
   }
   async function load() {
@@ -168,6 +170,9 @@ export function setupPortfolio(client, dashboardFirst=false) {
     refresh.disabled=true;
     try {
       if (!await hasPortfolioAccess(client,org,signal)) throw new Error("Access unavailable");
+      if (dashboardFirst) void showManagementRegisters(registers,client,org,signal).catch(()=>{
+        if(!signal.aborted) registers.textContent=t("تعذرت قراءة سجلات الإدارة.","Management registers unavailable.");
+      });
       const result=await portfolioPage(client,org,cursors[plannedPage],signal);
       if (signal.aborted) return;
       following=result.next;
