@@ -342,7 +342,7 @@ if (!configReady) {
     document.querySelector("#dashboard-view .dashboard-head .step-label").textContent=uiText("إدارة أصول الضيافة","Osoul central operations");
   }
   if(workspace==="provider"||workspace==="portfolio"){
-    const language=document.querySelector(".enterprise-header .cc-language");
+    const language=document.querySelector(".cc-language");
     const otherLocale=new URL(language.href);
     otherLocale.searchParams.set("workspace",workspace);
     language.href=otherLocale.href;

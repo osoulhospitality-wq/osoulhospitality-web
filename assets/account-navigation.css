@@ -1,0 +1,24 @@
+.osoul-account-bar {
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  background: #103b34;
+  color: #fff;
+  padding-left: max(.65rem, env(safe-area-inset-left));
+  padding-right: .65rem;
+  direction: ltr;
+}
+.osoul-account-controls { display: flex; align-items: center; justify-content: flex-start; gap: .35rem; }
+.osoul-account-controls > :is(a,button) {
+  display: inline-flex; visibility: visible; align-items: center; justify-content: center;
+  gap: .45rem; min-height: 44px; margin: 0; padding: 0 .7rem; border: 0;
+  border-radius: .35rem; background: transparent; color: #fff;
+  font: 600 .9rem/1.4 system-ui,sans-serif; text-decoration: none; cursor: pointer;
+}
+.osoul-account-controls > :is(a,button):hover { background: #255548; }
+.osoul-account-controls > :is(a,button):focus-visible { outline: 2px solid #edcd83; outline-offset: -3px; }
+.osoul-account-controls .osoul-account-link { border-right: 1px solid #69877f; border-radius: 0; }
+html:lang(ar) .osoul-account-controls .osoul-account-link[lang=en],
+html:lang(en) .osoul-account-controls .osoul-account-link:has(+ .osoul-account-link[lang=en]) { display: none; }
+body:has(> .osoul-account-bar) :is(.site-header,.enterprise-header,.lab-top,.topbar) { top: 44px; }
+html:has(.osoul-account-bar) { scroll-padding-top: 6rem; }
