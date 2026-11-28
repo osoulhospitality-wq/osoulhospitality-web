@@ -1,0 +1,31 @@
+.op-workspace {color:#173a32;min-width:0}
+.op-workspace .op-filters,.op-inspect {display:flex;flex-wrap:wrap;align-items:end;gap:.65rem 1rem}
+.op-select,.op-inspect label {display:grid;gap:.25rem}
+.op-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.65rem;margin-block:.7rem}
+.op-metrics>div,.op-panel {background:white;border:1px solid #cddbd4;border-radius:.85rem;padding:clamp(.7rem,1.7vw,1.2rem)}
+.op-metrics dt,.op-workspace small {color:#466355;font-size:.85rem}
+.op-metrics dd {margin:0;font-size:1.4rem;font-weight:750;font-variant-numeric:tabular-nums}
+.op-status:empty {display:none}
+.op-status {color:#345a4d}
+.op-panel {margin-block:.8rem}
+.op-panel h3 {margin-block:0 .65rem}
+.op-panel button,.op-filters button {min-height:42px}
+.op-job {display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding-block:.65rem;border-block-start:1px solid #e1e7e3}
+.op-job>div {min-width:0;overflow-wrap:anywhere}
+.op-job small {display:block}
+.op-job button {flex:none}
+.op-workspace .op-primary {background:#185340;color:white}
+.op-inspect {align-items:center;margin-block:.8rem}
+.op-inspect label:has(input[type=checkbox]) {display:flex;align-items:center}
+.op-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem;margin-block-start:.75rem}
+.op-week section {border:1px solid #dbe4de;border-radius:.4rem;padding:.4rem;min-width:0}
+.op-week h4 {margin:0 0 .35rem}
+.op-week .op-slot {width:100%;text-align:start;padding:.35rem;background:#e8f3eb;overflow-wrap:anywhere}
+.op-job progress {width:min(100%,12rem);max-width:100%;accent-color:#437457;display:block}
+@media(max-width:760px){.op-week{grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr))}}
+.op-gantt {margin-block-start:.8rem;max-width:100%;overflow-x:auto}
+.op-gantt table {border-collapse:collapse;width:100%;min-width:32rem}
+.op-gantt caption {text-align:start;font-weight:700}
+.op-gantt :is(td,th) {padding:.3rem;border:1px solid #dbe4de;text-align:center}
+.op-gantt th[scope=row] {text-align:start}
+.op-gantt button {padding:.2rem;min-height:36px}

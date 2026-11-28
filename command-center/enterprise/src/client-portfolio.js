@@ -46,7 +46,7 @@ function records(client,site,source) {
   if(notes.length)sections.push(detail(t("الفترات وحدود المقارنة","Periods and comparison limits"),notes.map(s=>elem("p",s))));
   return sections;
 }
-export function setupClientPortfolio(db) {
+export function setupClientPortfolio(db, workspace) {
   const panel=elem("section",null,"client-portfolio");
   panel.id="client-portfolio";panel.hidden=true;
   const contractPanel=document.getElementById("contract-register");
@@ -251,7 +251,13 @@ export function setupClientPortfolio(db) {
       const initial=matched || clients.find(c=>c.observations?.length) || clients[0];
       const allClients=clients.length>1 && location.hash!=="#client-portfolio";
       const pilotEntry=location.hash==="#facility-pilot" && !allClients;
-      showClient(allClients?"":initial.id,allClients||pilotEntry?"":matched?.facilities.find(f=>f.id===initialSite)?.code||"");
+      if(workspace==="owner-portfolio"){
+        showClient(initial.id);
+      }else if(workspace==="owner-site"){
+        showClient(initial.id,initial.facilities?.find(f=>f.id===initialSite)?.code||initial.facilities?.[0]?.code||"");
+      }else{
+        showClient(allClients?"":initial.id,allClients||pilotEntry?"":matched?.facilities.find(f=>f.id===initialSite)?.code||"");
+      }
       renderContracts();
       if(location.hash==="#facility-pilot"){
         requestAnimationFrame(()=>{if(sequence===token)focusPilot();});

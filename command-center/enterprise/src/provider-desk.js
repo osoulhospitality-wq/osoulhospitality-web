@@ -31,8 +31,25 @@ export function setupProviderDesk(client) {
   let generation=0,reviewGeneration=0,organization="";
   let contractVersion=0;
   function inbox(container,args,isCurrent,review=false) {
-    const list=node("ul"),status=registerStatus(),nav=node("div");
-    let offset=0,loading=false;
+    const list=node("ul"),status=registerStatus(),nav=node("div"),filters=node("div");
+    filters.className="fm-shortcuts";
+    let offset=0,loading=false,filter="";
+    const filterLabels={"":t("الكل","All"),pending:t("قيد المراجعة","In review"),returned:states.returned,accepted:states.accepted};
+    function drawFilters(rows) {
+      filters.replaceChildren();
+      if(review || !rows.length)return;
+      const refreshVisibility=()=>{
+        for(const item of list.children)item.hidden=Boolean(filter && item.dataset.decision!==filter);
+        for(const b of filters.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
+      };
+      filters.append(node("span",t("حالات مراسلات العقد في هذه الصفحة","Submission states on this page")));
+      for(const [state,text] of Object.entries(filterLabels)){
+        const count=state?rows.filter(row=>(row.decision||"pending")===state).length:rows.length;
+        const b=button(text+" · "+count,()=>{filter=state;refreshVisibility();});
+        b.dataset.filter=state;filters.append(b);
+      }
+      refreshVisibility();
+    }
     async function refresh(next=0) {
       if(loading||!isCurrent()) return;
       loading=true;nav.replaceChildren();
@@ -64,15 +81,17 @@ export function setupProviderDesk(client) {
               }catch{msg.textContent=t("تعذر تسجيل القرار. حدّث السجل للتحقق من حالته.","Review could not be confirmed. Refresh to check the record.");}finally{save.disabled=false;}
             };summary.append(form);
           }
+          item.dataset.decision=row.decision||"pending";
           item.append(summary);list.append(item);
         }
+        drawFilters(rows);
         status.textContent=rows.length?"":t("لا تظهر مراسلات في هذه الصفحة.","No submissions visible on this page.");
         if(offset)nav.append(button(t("السابق","Previous"),()=>refresh(Math.max(0,offset-50))));
         if(rows.length===50)nav.append(button(t("التالي","Next"),()=>refresh(offset+50)));
-      }catch{if(isCurrent()){list.replaceChildren();status.textContent=failed();}}
+      }catch{if(isCurrent()){list.replaceChildren();filters.replaceChildren();status.textContent=failed();}}
       finally{loading=false;if(isCurrent())nav.append(button(t("تحديث السجل","Refresh records"),()=>refresh(offset)));}
     }
-    container.replaceChildren(status,list,nav);void refresh();
+    container.replaceChildren(status,filters,list,nav);void refresh();
   }
 
   function openContract(container,contract,current) {

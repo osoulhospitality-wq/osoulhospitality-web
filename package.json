@@ -10,7 +10,8 @@
     "test:dragon": "node --test automation/tests/dragon-workflow.test.mjs",
     "test:links": "python3 scripts/check-internal-links.py",
     "test:mail": "python3 -m unittest scripts/test_send_hostinger_notification.py",
-    "test:contract-scope": "node automation/tests/client-portfolio-stage.mjs"
+    "test:contract-scope": "node automation/tests/client-portfolio-stage.mjs",
+    "build:workspaces": "node scripts/build-role-workspaces.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2"
