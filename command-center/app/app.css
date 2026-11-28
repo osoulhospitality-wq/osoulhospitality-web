@@ -104,6 +104,13 @@ button,.file-button,.button-link { border-radius:10px; border:1px solid transpar
 .request-kpi b { display:block; margin:9px 0 7px; font-size:27px; letter-spacing:-.03em; }
 .request-kpi span { color:var(--muted); font-size:10px; }
 
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 11rem),1fr)); gap:12px; margin-bottom:18px; }
+.kpi { display:grid; align-content:start; gap:6px; padding:16px; background:var(--paper); border:1px solid var(--line); border-radius:15px; min-width:0; overflow-wrap:anywhere; }
+.kpi small { color:var(--ink); font-size:.82rem; font-weight:650; line-height:1.55; }
+.kpi b { font-variant-numeric:tabular-nums; color:var(--green); line-height:1.25; font-size:clamp(1.3rem,3vw,1.85rem); }
+.kpi span { color:var(--muted); font-size:.78rem; line-height:1.5; }
+.quote-as-of { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 12px; color:var(--muted); font-size:.85rem; }
+.quote-as-of input { max-width:100%; width:auto; }
 .grid { display:grid; gap:17px; margin-bottom:18px; }
 .grid.two { grid-template-columns:1fr 1fr; }
 .grid.three { grid-template-columns:repeat(3,1fr); }
@@ -114,7 +121,7 @@ button,.file-button,.button-link { border-radius:10px; border:1px solid transpar
 .metric-note,.record-count { border-radius:999px; background:#f0f4f1; color:var(--muted); padding:6px 9px; font-size:10px; }
 
 .status-panel #deliveryHealth { display:grid; grid-template-columns:116px 1fr; gap:20px; align-items:center; }
-.success-gauge { --success:0; width:104px; height:104px; border-radius:50%; display:grid; place-items:center; background:conic-gradient(var(--success) calc(var(--success) * 1%),#e8eeea 0); position:relative; }
+.success-gauge { --completion-percent:0; width:104px; height:104px; border-radius:50%; display:grid; place-items:center; background:conic-gradient(var(--success) calc(var(--completion-percent) * 1%),#e8eeea 0); position:relative; }
 .success-gauge:before { content:""; position:absolute; inset:11px; background:#fff; border-radius:50%; }
 .success-gauge>div { position:relative; display:grid; place-items:center; gap:1px; }
 .success-gauge b { font-size:23px; }

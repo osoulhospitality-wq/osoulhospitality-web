@@ -280,3 +280,36 @@ button{font:inherit;cursor:pointer}.primary-action{width:100%;margin-top:22px;bo
 
 #client-portfolio .pilot-head>div:first-child {display:flex;align-items:center;gap:clamp(.45rem,1.3cqi,.9rem)}
 #client-portfolio .pilot-head>div:first-child::before {content:"";display:block;flex:0 0 clamp(30px,4cqi,48px);inline-size:clamp(30px,4cqi,48px);aspect-ratio:1;background:url("/brand/osool-mark-v8.svg") center/contain no-repeat}
+
+/* Owner workspace shares the portfolio identity at both reporting scopes. */
+#client-portfolio .client-report.insight-desk {
+  background: #fff;
+  border: 1px solid #c9d8cf;
+  border-radius: 1rem;
+  padding: clamp(.85rem, 2vw, 1.6rem);
+}
+#client-portfolio .insight-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem 1.1rem;
+  padding-block-end: .9rem;
+  border-block-end: 2px solid #bad2c4;
+  margin-block-end: 1rem;
+}
+#client-portfolio .insight-heading h3 {font-size: clamp(1.18rem, 2vw, 1.6rem); margin: 0; color: #153f32}
+#client-portfolio .insight-heading p {margin: 0; color: #405d50}
+#client-portfolio .insight-heading label {margin-inline-start: auto; min-width: 9rem}
+#client-portfolio .client-report.insight-desk .performance-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+#client-portfolio .client-report.insight-desk .fm-metric {
+  background: #f5f8f5;
+  border-block-start: 3px solid #51816a;
+  overflow-wrap: anywhere;
+}
+#client-portfolio .insight-desk h4 {margin-block: 1.3rem .55rem}
+@media (max-width: 540px) {
+  #client-portfolio .insight-heading label {flex-basis: 100%; margin-inline-start: 0}
+  #client-portfolio .client-report.insight-desk .performance-cards {grid-template-columns: repeat(2, minmax(0,1fr))}
+}

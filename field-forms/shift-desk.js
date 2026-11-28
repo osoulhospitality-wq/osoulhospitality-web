@@ -281,7 +281,63 @@
     history.dataset.site = document.getElementById("site")?.value || "";
     history.dataset.siteLabel = siteName || "";
     history.dataset.role = operator ? "operator" : "technician";
-    box.append(mast,actions,grid,details,history);
+    box.append(mast);
+    if (!operator) {
+      const agenda = create("section", undefined, "field-agenda");
+      const title = text("جدول العمل الميداني", "Field schedule");
+      agenda.setAttribute("aria-label", title);
+      const filters = create("div", undefined, "field-agenda-filters");
+      filters.setAttribute("role", "group");
+      filters.setAttribute("aria-label", text("فترة الاستحقاق", "Due period"));
+      const entries = create("ul", undefined, "field-agenda-rows");
+      const notice = create("p", undefined, "field-agenda-notice");
+      notice.setAttribute("role", "status");
+      const more = button(text("عرض المزيد", "Show more"), () => {
+        visible += 5;
+        renderSchedule();
+      }, "secondary");
+      const groups = new Map(["today", "late", "next", "undated"].map(key =>
+        [key, due.filter(row => row.period === key)]));
+      let selected = [...groups.keys()].find(key => groups.get(key).length) || "today";
+      let visible = 5;
+      const filterButtons = new Map();
+      function renderSchedule() {
+        const rows = groups.get(selected);
+        for (const [key, control] of filterButtons) {
+          control.setAttribute("aria-pressed", String(key === selected));
+        }
+        entries.replaceChildren();
+        for (const row of rows.slice(0, visible)) {
+          const item = create("li");
+          const info = create("div");
+          info.append(create("small", [row.kind, row.date].filter(Boolean).join(" · ")),
+            create("strong", row.title || row.asset.name),
+            create("span", [siteName, row.asset.name, row.asset.asset_code].filter(Boolean).join(" · ")));
+          const link = button(text("فتح سجل الأصل", "Open asset record"), () => openAsset(row.asset.id), "field-link");
+          link.setAttribute("aria-label", link.textContent + " · " + row.asset.asset_code);
+          item.append(info, link);
+          entries.append(item);
+        }
+        more.hidden = rows.length <= visible;
+        notice.textContent = rows.length
+          ? text("المعروض من البنود", "Items shown") + " " + number(Math.min(visible, rows.length)) + " / " + number(rows.length)
+          : text("لا توجد بنود مسجلة لهذه الفترة.", "No recorded items in this period.");
+      }
+      for (const [key, rows] of groups) {
+        const caption = periods.find(([id]) => id === key)[1];
+        const control = button(caption + " · " + number(rows.length), () => {
+          selected = key;
+          visible = 5;
+          renderSchedule();
+        }, "field-agenda-filter");
+        filters.append(control);
+        filterButtons.set(key, control);
+      }
+      renderSchedule();
+      agenda.append(create("h3", title), filters, entries, notice, more);
+      box.append(agenda);
+    }
+    box.append(actions,grid,details,history);
     return box;
   }
 

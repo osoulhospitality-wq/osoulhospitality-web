@@ -1,3 +1,4 @@
+import {ownerWorkspace} from "./owner-workspace.js";
 import {uiText as t} from "./locale.js";
 import {elem,select,table,detail,monthlyChart} from "./client-reports.js";
 import {setupFacilityPricing} from "./facility-pricing.js";
@@ -173,11 +174,34 @@ export function setupClientPortfolio(db) {
         const setPriceScope=setupFacilityPricing(db,dossierPricing,"fm-dossier-pricing");
         setPriceScope(organization,site.id);
       }
+      if(!needsLocalScope){
+        for(const [targetId,ar,en] of [
+          ["fm-calendar","الصيانة الوقائية والزيارات","Preventive maintenance & visits"],
+          ["fm-facility-orders","أوامر الصيانة التصحيحية","Corrective work orders"],
+          ["fm-engineering","حالة الأنظمة والأصول","Systems & asset condition"],
+          ["fm-evidence","الامتثال والمخاطر","Compliance & risks"],
+          ["fm-decision-today","قرارات اليوم","Today's decisions"],
+          ["fm-resource","استهلاك الموارد","Resource use"]
+        ]){
+          const targetPanel=document.getElementById(targetId);
+          if(!targetPanel)continue;
+          const link=elem("a",t(ar,en));link.href="#"+targetId;
+          link.onclick=event=>{event.preventDefault();
+            if(targetPanel.hidden){
+              let hint=quick.querySelector('[role="status"]');
+              if(!hint){hint=elem("span");hint.setAttribute("role","status");quick.append(hint);}
+              hint.textContent=t("عرض هذا القسم غير متاح للمنشأة المحددة.","This section is unavailable for the selected facility.");
+            }else goToPanel(targetId);
+          };
+          quick.append(link);
+        }
+      }
       const target=needsLocalScope?"fm-dossier-pricing":"fm-pricing";
       const rates=elem("a",t("تسعير الليالي","Nightly pricing"));rates.href="#"+target;
       rates.onclick=e=>{e.preventDefault();goToPanel(target);};quick.append(rates);
     }
     picker.after(quick);
+    quick.after(ownerWorkspace(client,site,source,selectSite));
     const clientPilot=client.detail?.pilot;
     if(clientPilot){
       const group=reportingPeriods().find(g=>g.key===JSON.stringify([clientPilot.start,clientPilot.end,clientPilot.timezone]));
