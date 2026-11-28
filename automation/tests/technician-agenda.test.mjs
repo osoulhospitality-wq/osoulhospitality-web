@@ -83,3 +83,16 @@ test("jumping to the scanner preserves the native tab stop", () => {
   assert.equal(focused,true);
   assert.equal(summary.tabIndex,0);
 });
+
+test("priority dispatch opens the oldest scoped active asset and never appears in operator mode",()=>{
+  const board={orders:[
+    {id:"order-a",asset_id:"a",summary:"Oldest due",due_on:"2026-11-01",status:"open"},
+    {id:"order-b",asset_id:"a",summary:"Already closed",due_on:"2026-09-01",status:"closed"},
+    {id:"order-c",asset_id:"unassigned",summary:"Other building",due_on:"2026-08-01",status:"open"}
+  ]};
+  const {view,opened}=render("en",false,board);
+  const card=view.children[0].children.find(el=>el.className==="field-dispatch");
+  assert.equal(card.children[1].textContent,"Oldest due");
+  assert.equal(card.dataset.period,"late");card.children.at(-1).onclick();assert.deepEqual(opened,["a"]);
+  assert.ok(!render("en",true,board).view.children[0].children.some(el=>el.className==="field-dispatch"));
+});

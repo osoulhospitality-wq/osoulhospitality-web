@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {fieldTransition,runStats} from "../../pilot/workspaces/operations.js";
+import {fieldTransition,runStats,nextDispatch} from "../../pilot/workspaces/operations.js";
 test("technician can start an assigned synthetic job and submit complete evidence only",()=>{
  const job={status:"open"};
  assert.equal(fieldTransition(job,"submit",{check:true,result:"normal",photo:true}),null);
@@ -18,4 +18,14 @@ test("developer metrics report measured fixture failures, nearest-rank P95 and e
  const rows=Array.from({length:20},(_,i)=>({ms:50+i,ok:i>0}));
  assert.deepEqual(runStats(rows),{total:20,failures:1,p95:68});
  assert.deepEqual(runStats([]),{total:0,failures:0,p95:null});
+});
+
+test("dispatch ranks actionable work by priority and date, preserving source order",()=>{
+ const rows=[
+   {id:"a",priority:"critical",dueDate:"2026-12-01"},
+   {id:"b",priority:"normal",dueDate:"2026-11-27"},
+   {id:"c",priority:"critical",dueDate:"2026-11-28"}
+ ];
+ assert.equal(nextDispatch(rows,"2026-11-28").id,"c");
+ assert.deepEqual(rows.map(j=>j.id),["a","b","c"]);
 });

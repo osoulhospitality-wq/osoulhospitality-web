@@ -109,5 +109,10 @@ async function reload(){
   try{const data=await loadDemo();if(seq!==generation)return;database=data;render();}
   catch(e){q("view").replaceChildren();q("status").textContent=tr("تعذّر فتح مساحة العرض. اسمح بالتخزين المحلي ثم أعد المحاولة.","Unable to open the pilot. Allow local storage and retry.");const retry=el("button",tr("إعادة المحاولة","Retry"));retry.onclick=reload;q("status").append(" ",retry);console.error(e);}
 }
-window.addEventListener("popstate",render);
-reload();
+const classicBookmark=/^#(?:ar|en|(?:en-)?(?:operations|sales|maintenance|risk))(?:\/[a-z0-9-]+)?$/i;
+if (location.pathname === "/pilot/" && classicBookmark.test(location.hash)){
+  location.replace("/pilot/classic/"+location.search+location.hash);
+}else{
+  window.addEventListener("popstate",render);
+  reload();
+}

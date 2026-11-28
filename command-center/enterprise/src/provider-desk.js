@@ -32,22 +32,34 @@ export function setupProviderDesk(client) {
   let contractVersion=0;
   function inbox(container,args,isCurrent,review=false) {
     const list=node("ul"),status=registerStatus(),nav=node("div"),filters=node("div");
-    filters.className="fm-shortcuts";
+    filters.className="provider-review-overview";
     let offset=0,loading=false,filter="";
     const filterLabels={"":t("الكل","All"),pending:t("قيد المراجعة","In review"),returned:states.returned,accepted:states.accepted};
     function drawFilters(rows) {
       filters.replaceChildren();
-      if(review || !rows.length)return;
+      if(review)return;
       const refreshVisibility=()=>{
         for(const item of list.children)item.hidden=Boolean(filter && item.dataset.decision!==filter);
         for(const b of filters.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.filter===filter));
       };
-      filters.append(node("span",t("حالات مراسلات العقد في هذه الصفحة","Submission states on this page")));
-      for(const [state,text] of Object.entries(filterLabels)){
-        const count=state?rows.filter(row=>(row.decision||"pending")===state).length:rows.length;
-        const b=button(text+" · "+count,()=>{filter=state;refreshVisibility();});
-        b.dataset.filter=state;filters.append(b);
+      const hero=node("div");hero.className="fm-commercial-overview";
+      const lead=node("div"),plot=node("div");
+      lead.className="fm-commercial-lead";plot.className="fm-commercial-plot";
+      const counts={pending:0,returned:0,accepted:0};
+      for(const row of rows){const key=row.decision||"pending";if(Object.hasOwn(counts,key))counts[key]++;}
+      const selectState=state=>{filter=state;refreshVisibility();};
+      const returned=button(t("فتح الأعمال المعادة","View returned work"),()=>selectState("returned"));
+      returned.dataset.filter="returned";returned.disabled=!counts.returned;
+      lead.append(node("h3",t("مراسلات تحتاج تصحيحًا","Submissions needing correction")),node("strong",counts.returned),node("small",t("من مراسلات العقد المعروض في هذه الصفحة","From this contract’s submissions on this page")),returned);
+      plot.append(node("h4",t("حالة مراجعة المراسلات","Submission review status")));
+      for(const state of ["pending","returned","accepted"]){
+        const b=button("",()=>selectState(state));b.className="fm-commercial-bar";b.dataset.filter=state;
+        const bar=node("progress");bar.max=Math.max(...Object.values(counts),1);bar.value=counts[state];bar.setAttribute("aria-hidden","true");
+        b.append(node("span",filterLabels[state]),node("b",counts[state]),bar);
+        plot.append(b);
       }
+      const all=button(filterLabels[""]+" · "+rows.length,()=>selectState(""));all.dataset.filter="";
+      plot.append(all);hero.append(lead,plot);filters.append(hero);
       refreshVisibility();
     }
     async function refresh(next=0) {
@@ -115,7 +127,9 @@ export function setupProviderDesk(client) {
         inbox(records,{p_contract:contract.contract_id},current);
       }catch{if(current())status.textContent=t("تعذر تأكيد الاستلام. يمكنك إعادة المحاولة بنفس التفاصيل.","Receipt could not be confirmed. Retry using the same details.");}finally{send.disabled=false;}
     };
-    container.replaceChildren(title,node("p",[contract.building,contract.status,contract.ends_on].filter(Boolean).join(" · ")),form,node("h3",t("سجل المراسلات","Submission history")),records);
+    const submission=node("details");
+    submission.append(node("summary",t("رفع تقرير أو تقديم معاملة","Submit a report or request")),form);
+    container.replaceChildren(title,node("p",[contract.building,contract.status,contract.ends_on].filter(Boolean).join(" · ")),records,submission);
     inbox(records,{p_contract:contract.contract_id},current);
   }
 

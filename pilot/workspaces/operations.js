@@ -43,6 +43,12 @@ export function runStats(rows){
   const times=rows.map(r=>r.ms).sort((a,b)=>a-b);
   return {total:rows.length,failures:rows.filter(r=>!r.ok).length,p95:times.length?times[Math.ceil(times.length*.95)-1]:null};
 }
+export function nextDispatch(active,asOf){
+  const severity={critical:0,high:1,normal:2};
+  const bucket=j=>j.dueDate<=asOf?0:1;
+  return [...active].sort((a,b)=>bucket(a)-bucket(b)||(severity[a.priority]??3)-(severity[b.priority]??3)||
+    a.dueDate.localeCompare(b.dueDate)||a.id.localeCompare(b.id))[0];
+}
 function technician(ctx,t,local){
   const {db}=ctx,root=element("div",undefined,"op-workspace"),filters=element("div",undefined,"op-filters");
   const main=element("div"), feedback=element("p",undefined,"op-status");feedback.setAttribute("role","status");
@@ -154,6 +160,21 @@ function technician(ctx,t,local){
       select(t("عرض المهام","Work queue"),[["active",t("نشطة","Active")],["late",t("متأخرة","Overdue")],["all",t("جميع الحالات","All states")]],period,v=>{period=v;limit=6;render();}));
     main.replaceChildren(totals([[t("مهام نشطة","Active work"),active.length],[t("متأخرة","Overdue"),overdue.length],[t("بانتظار المراجعة","Pending review"),mine.filter(j=>state(j)==="submitted").length]]));
     if(selected){const job=mine.find(j=>j.id===selected);if(job)main.append(jobDetail(job));}
+    else if(active.length){
+      const focus=nextDispatch(active,db.asOf);
+      const card=element("section",undefined,"op-dispatch");
+      const tag=element("div",undefined,"op-dispatch-meta");
+      tag.append(element("strong",t("المهمة ذات الأولوية","Priority assignment")),element("span",caption(priorities,focus.priority)));
+      card.dataset.severity=focus.priority;
+      card.append(tag,element("h3",local(focus,"title")),element("p",locate(focus)));
+      const visit=db.visits.find(v=>v.jobId===focus.id&&v.employeeId===staffId);
+      const details=element("dl");
+      for(const [key,value] of [[t("موعد الاستحقاق","Due date"),focus.dueDate],[t("وقت الزيارة","Visit time"),visit?[visit.date,visit.time].join(" · "):"—"]]){
+        const pair=element("div");pair.append(element("dt",key),element("dd",value));details.append(pair);
+      }
+      const next=action(t("فتح المهمة وتوثيق الفحص","Open assignment and inspection"),()=>{selected=focus.id;render();main.querySelector("[data-detail]")?.focus();},"op-primary");
+      card.append(details,next);main.prepend(card);
+    }
     const queue=group(t("قائمة العمل الميداني","Field work queue"));
     for(const j of shown.slice(0,limit)){
       const row=element("article",undefined,"op-job"), labels=element("div");
