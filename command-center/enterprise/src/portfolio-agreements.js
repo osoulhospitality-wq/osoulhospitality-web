@@ -1,3 +1,4 @@
+import {serviceScheduleView} from "./service-schedule-view.js";
 import {uiText as t} from "./locale.js";
 import {elem, select, table} from "./client-reports.js";
 import {ownerPriceCoverage} from "./owner-workspace.js";
@@ -98,6 +99,7 @@ function commercialView(rows,signed) {
         t("منها مسعّرة","Of which priced"),t("تكلفتها السنوية الموثقة (ر.س)","Documented annual service cost (SAR)"),t("تاريخ الكشف","Survey date")
       ],siteRows),elem("p",t("تُحتسب اتفاقية العميل مرة واحدة عبر المباني المرتبطة بها. يوضح الكشف بنود الخدمة وتكلفتها الموثقة. عدد العقود الموقعة يعكس المستندات المرتبطة صراحةً بالمبنى. اكتمال تسجيل جميع العقود غير مؤكد.","A client agreement is counted once across its buildings. Service costs come from documented checklist lines. Signed counts cover documents explicitly linked to each building. Register completeness is unverified.")));
     }
+    content.append(serviceScheduleView(clients.flatMap(c=>c.facilities||[])));
   }
   box.append(elem("h3",t("عقود أصول وتغطية المباني","Osoul agreements and building coverage")),filter,content);
   draw();return box;

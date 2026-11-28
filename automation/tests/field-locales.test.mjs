@@ -64,7 +64,7 @@ test("both language routes load the same authenticated runtime and current field
     assert.ok(html.includes('lang="' + locale + '" dir="' + (locale === "ar" ? "rtl" : "ltr") + '"'));
     const assets = new Map([...html.matchAll(/(?:src|href)="(?:\.\/|\/field-forms\/)([^"?]+)\?v=(\w+)"/g)]
       .map(([,name,hash]) => [name, hash]));
-    const expected = ["forms.css", "workspace-title.js", "asset-scan.js", "shift-desk.js", "app.bundle.js"];
+    const expected = ["forms.css", "workspace-title.js", "asset-scan.js", "proposal-review.js", "shift-desk.js", "app.bundle.js"];
     if (locale === "en") expected.push("locale-en.js");
     for (const name of expected) {
       assert.equal(assets.get(name), createHash("sha256").update(read("field-forms/" + name)).digest("hex").slice(0, 16), name);
