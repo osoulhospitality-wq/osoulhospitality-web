@@ -333,7 +333,7 @@ if (!configReady) {
   });
   resetOperations = setupFacilityOperations(supabase);
   showPerformance = setupPerformance(supabase);
-  showContracts = setupContracts(supabase);
+  showContracts = setupContracts(supabase,workspace);
   providerDesk = setupProviderDesk(supabase);
   showCommercial = setupCommercialIntelligence(supabase);
   showPortfolio = setupPortfolio(supabase,workspace==="portfolio");
@@ -341,12 +341,19 @@ if (!configReady) {
     document.querySelector("#dashboard-view .dashboard-head h2").textContent=uiText("غرفة قيادة محفظة أصول","Osoul portfolio command center");
     document.querySelector("#dashboard-view .dashboard-head .step-label").textContent=uiText("إدارة أصول الضيافة","Osoul central operations");
   }
-  if(workspace==="provider"||workspace==="portfolio"){
+  const workspaceTitles={
+    provider:uiText("بوابة مقدم الخدمة","Service provider portal"),
+    portfolio:uiText("غرفة إدارة المحفظة","Portfolio command center"),
+    "owner-site":uiText("لوحة مالك المنشأة","Facility owner workspace"),
+    "owner-portfolio":uiText("لوحة محفظة المالك","Owner portfolio workspace")
+  };
+  if(Object.hasOwn(workspaceTitles,workspace)){
     const language=document.querySelector(".cc-language");
     const otherLocale=new URL(language.href);
     otherLocale.searchParams.set("workspace",workspace);
     language.href=otherLocale.href;
-    const title=workspace==="provider"?uiText("بوابة مقدم الخدمة","Service provider portal"):uiText("غرفة إدارة المحفظة","Portfolio command center");
+    const title=workspaceTitles[workspace];
+    if(workspace==="owner-site"||workspace==="owner-portfolio")document.querySelector("#dashboard-view .dashboard-head h2").textContent=title;
     document.getElementById("enterprise-title").textContent=title;
     document.title=title+" | Osoul";
   }

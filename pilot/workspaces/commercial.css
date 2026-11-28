@@ -1,0 +1,7 @@
+.commercial-waterfall {display:grid;gap:.4rem}
+.commercial-waterfall .commercial-row {display:grid;grid-template-columns:minmax(7rem,1fr) minmax(6rem,2fr) minmax(6rem,1fr);align-items:center;gap:.55rem;width:100%;text-align:start}
+.commercial-track {height:.85rem;position:relative;background:#edf2ee;border-radius:3px;overflow:hidden}
+.commercial-segment {position:absolute;inset-block:0;background:#16664c}
+.commercial-segment.over {background:#a54833}
+.commercial-segment.under {background:#41816a}
+@media(max-width:550px){.commercial-waterfall .commercial-row{grid-template-columns:1fr auto}.commercial-track{grid-column:1/-1;grid-row:2}}

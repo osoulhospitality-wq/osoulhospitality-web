@@ -7,13 +7,13 @@ const statuses = {
   active: t("ساري", "Active"), expired: t("منتهي", "Expired"), terminated: t("منهى", "Terminated")
 };
 
-export function setupContracts(client) {
+export function setupContracts(client, workspace) {
   const panel = document.querySelector("#contract-register");
   const records = panel.querySelector("ul");
   const status = panel.querySelector("[role=status]");
   const next = panel.querySelector("button");
   panel.insertBefore(document.createElement("h4"),status).textContent=t("عقود الموردين","Supplier agreements");
-  const showClients=setupClientPortfolio(client);
+  const showClients=setupClientPortfolio(client, workspace);
   let organization = "", offset = 0, version = 0;
   async function load() {
     if (!panel.open || !organization) return;
