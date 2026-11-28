@@ -1,5 +1,6 @@
 import {uiText as t} from "./locale.js";
 import {elem, select, table} from "./client-reports.js";
+import {ownerPriceCoverage} from "./owner-workspace.js";
 
 const number=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:2});
 const unknown=()=>t("غير موثّق","Unverified");
@@ -31,27 +32,28 @@ export function agreementSummary(clients,signed=[]) {
     for(const record of scopedAgreements(client,signed)) agreements.set(record.id,record);
     for (const site of client.facilities||[]) if(site.id) buildings.add(site.id);
   }
-  let valued=0,active=0;
+  let valued=0,active=0,missingCurrency=0;
   for(const agreement of agreements.values()){
     if(agreement.status==="active") active++;
     if(!Number.isFinite(agreement.annual_value))continue;
-    valued++;
-    // Unidentified currencies cannot safely be combined across agreements.
     const currency=agreement.currency;
-    if(currency) amounts.set(currency,(amounts.get(currency)||0)+agreement.annual_value);
+    if(!currency){missingCurrency++;continue;}
+    valued++;
+    amounts.set(currency,(amounts.get(currency)||0)+Math.round(agreement.annual_value*100));
   }
-  return {clients:real.length,agreements:agreements.size,active,buildings:buildings.size,valued,amounts};
+  for(const [currency,cents] of amounts) amounts.set(currency,cents/100);
+  return {clients:real.length,agreements:agreements.size,active,buildings:buildings.size,valued,missingCurrency,amounts};
 }
 
 export function serviceSummary(site) {
   const rows=site.detail?.supplierServiceRegister?.contracts;
   if(!Array.isArray(rows))return null;
-  const documented=rows.filter(row=>row.status==="documented");
-  const priced=documented.filter(row=>Number.isFinite(row.annualCost));
+  const documented=rows.filter(row=>row.status==="documented" && row.source);
+  const coverage=ownerPriceCoverage(site);
   const classified=site.detail.supplierServiceRegister.scopeTemplate ? [] : rows.filter(row=>row.serviceMode && row.status!=="simulated");
-  return {documented:documented.length,priced:priced.length,
+  return {documented:documented.length,priced:coverage?.priced??0,
     contracted:classified.length?classified.filter(row=>row.serviceMode==="Contracted").length:null,
-    value:priced.length?priced.reduce((total,row)=>total+row.annualCost,0):null};
+    value:coverage?.annual??null};
 }
 
 function commercialView(rows,signed) {
@@ -72,9 +74,11 @@ function commercialView(rows,signed) {
     card(t("اتفاقيات العملاء المسجلة","Registered client agreements"),num(totals.agreements),
       num(totals.active)+" "+t("سارية بحسب السجل","active in register"));
     card(t("المباني المرتبطة","Linked buildings"),num(totals.buildings),num(totals.clients)+" "+t("عملاء ظاهرين","visible clients"));
-    const sums=[...totals.amounts].map(([unit,v])=>num(v)+" "+(unit||t("عملة غير مسجلة","currency unrecorded")));
+    const sums=[...totals.amounts].map(([unit,v])=>num(v)+" "+unit);
+    const coverageNote=num(totals.valued)+" / "+num(totals.agreements)+" "+t("اتفاقيات داخلة في المجموع","agreements included in the subtotal");
+    const currencyNote=totals.missingCurrency?" · "+num(totals.missingCurrency)+" "+t("بقيمة دون عملة موثقة","with amounts lacking a recorded currency"):"";
     card(t("القيمة السنوية المسجلة","Recorded annual agreement value"),sums.join(" · ")||unknown(),
-      num(totals.valued)+" / "+num(totals.agreements)+" "+t("اتفاقيات مسعّرة","agreements priced"));
+      coverageNote+currencyNote);
     if(!clients.length){content.append(elem("p",t("لا تظهر اتفاقيات عملاء فعلية ضمن صلاحياتك.","No client agreements are visible in your authorized non-demo scope.")));return;}
     content.append(table([t("العميل","Client"),t("اتفاقية أصول","Osoul agreement"),t("النوع","Type"),t("الحالة","Status"),
       t("تاريخ التوقيع","Signed on"),t("القيمة السنوية","Annual value"),t("المباني المرتبطة بالعقد","Buildings linked to agreement")],
@@ -111,11 +115,11 @@ function scheduleView(result,title,headings,map) {
   return box;
 }
 
-export async function showManagementRegisters(root,db,org,signal) {
+export async function showManagementRegisters(root,db,org,signal,role) {
   const read=(name,columns)=>db.from(name).select(columns).eq("organization_id",org);
   const [clients,signed,supplierCount,plans,visits]=await Promise.allSettled([
-    db.rpc("fm_client_portfolio",{p_organization:org}).abortSignal(signal),
-    db.rpc("fm_signed_client_agreements",{p_organization:org}).abortSignal(signal),
+    role==="owner" && db.rpc("fm_client_portfolio",{p_organization:org}).abortSignal(signal),
+    role==="owner" && db.rpc("fm_signed_client_agreements",{p_organization:org}).abortSignal(signal),
     db.from("contracts").select("id",{head:true,count:"exact"}).eq("organization_id",org).eq("status","active").not("supplier_id","is",null).abortSignal(signal),
     read("facility_pm_plans","id,task,next_due_on,facility_assets!inner(facilities(name))").is("paused_at",null).not("verified_at","is",null)
       .order("next_due_on").order("id").limit(10).abortSignal(signal),
@@ -125,7 +129,7 @@ export async function showManagementRegisters(root,db,org,signal) {
   if(signal.aborted)return;
   const supplier=supplierCount.value;
   const dates=new Intl.DateTimeFormat(document.documentElement.lang,{timeZone:"Asia/Riyadh",calendar:"gregory",dateStyle:"medium"});
-  root.replaceChildren(clients.value && !clients.value.error && Array.isArray(clients.value.data)?commercialView(clients.value.data,signed.value && !signed.value.error && Array.isArray(signed.value.data)?signed.value.data:null):
+  root.replaceChildren(role!=="owner" ? elem("p",t("عرض اتفاقيات العملاء يتطلب صلاحية مالك المؤسسة.","Client agreements require organization owner access.")) : clients.value && !clients.value.error && Array.isArray(clients.value.data)?commercialView(clients.value.data,signed.value && !signed.value.error && Array.isArray(signed.value.data)?signed.value.data:null):
     elem("p",t("تعذّرت قراءة سجل اتفاقيات العملاء.","Client agreement register unavailable.")),
     elem("p",t("عقود الموردين السارية الظاهرة في سجل العقود المستقل","Active supplier contracts visible in the separate contract register")
       +" · "+(supplier && !supplier.error && Number.isSafeInteger(supplier.count)?number.format(supplier.count):unknown())),

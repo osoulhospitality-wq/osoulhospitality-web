@@ -1,5 +1,5 @@
 import {uiText as t} from "./locale.js";
-import {elem,select,table,scopeRows,metricLabel,unitLabel} from "./client-reports.js";
+import {elem,select,table,scopeRows,fullPeriod,hasObservationEvidence,metricLabel,unitLabel} from "./client-reports.js";
 
 const periodPattern=/^\d{4}-(0[1-9]|1[0-2])$/;
 const number=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:2});
@@ -15,17 +15,11 @@ function groupOf(key){
   if(/guest_|_rating|_review_count/.test(key))return "experience";
   return "operations";
 }
-function fullPeriod(r){
-  if(!r.range||r.range===r.period)return true;
-  const last=new Date(Date.UTC(+r.period.slice(0,4),+r.period.slice(5,7),0)).toISOString().slice(0,10);
-  const range=Array.isArray(r.range)?r.range:String(r.range).split("/");
-  return range.length===2&&range[0]===r.period+"-01"&&range[1]===last;
-}
 // Each period must have one identifiable observation of the same measure, basis and scope.
 export function compareMonths(rows,metric,base,selected){
   const one=p=>{
     const hits=rows.filter(r=>r.period===p&&r.metric===metric);
-    return hits.length===1&&Number.isFinite(hits[0].value)&&hits[0].source&&hits[0].locator?hits[0]:null;
+    return hits.length===1&&Number.isFinite(hits[0].value)&&hasObservationEvidence(hits[0])?hits[0]:null;
   };
   const a=one(base),b=one(selected);
   const comparable=Boolean(a&&b&&periodPattern.test(base)&&periodPattern.test(selected)&&base<selected

@@ -15,14 +15,15 @@ test("one client agreement spans buildings, separate simulations, amounts and cu
   ];
   const result=agreementSummary(clients);
   assert.equal(result.buildings,2);assert.equal(result.agreements,3);
-  assert.equal(result.active,1);assert.equal(result.valued,2);
+  assert.equal(result.active,1);assert.equal(result.valued,1);
+  assert.equal(result.missingCurrency,1);
   assert.deepEqual([...result.amounts],[["SAR",0]]);
 });
 test("contracted scope includes unpriced lines; annual service costs omit benchmarks and simulations",()=>{
   const site={detail:{supplierServiceRegister:{contracts:[
-    {serviceMode:"Contracted",status:"documented",annualCost:100},
+    {serviceMode:"Contracted",status:"documented",source:"survey",annualCost:100},
     {serviceMode:"Contracted",status:"reference",benchmark:{annualCost:200}},
-    {serviceMode:"On demand",status:"documented",annualCost:20},
+    {serviceMode:"On demand",status:"documented",source:"survey",annualCost:20},
     {serviceMode:"Contracted",status:"simulated",annualCost:99}
   ]}}};
   assert.deepEqual(serviceSummary(site),{contracted:2,documented:2,priced:2,value:120});
@@ -44,4 +45,38 @@ test("attested umbrella keeps one fee; multiple documents can cover overlapping 
   assert.equal(linkedSignedCount(docs,"s"),1);assert.equal(linkedSignedCount(docs,"t"),2);
   assert.equal(linkedSignedCount(docs,"missing"),null);assert.equal(linkedSignedCount(scopedAgreements(client,null),"t"),null);
   assert.equal(agreementSummary([client],signed).amounts.get("SAR"),600);
+});
+
+test("portfolio service subtotal matches owner evidence checks and preserves documented zero",async()=>{
+  const {ownerPriceCoverage}=await import("../../command-center/enterprise/src/owner-workspace.js");
+  const base={status:"documented",source:"survey",serviceMode:"Contracted"};
+  const site={detail:{supplierServiceRegister:{contracts:[
+    {...base,annualCost:0.1},{...base,annualCost:0.2},{...base,annualCost:0},
+    {...base,annualCost:200,source:null},{...base,annualCost:-150},
+    {...base,status:"reference",annualCost:900},{...base,status:"simulated",annualCost:1000}
+  ]}}};
+  const portfolio=serviceSummary(site),owner=ownerPriceCoverage(site);
+  assert.equal(portfolio.value,0.30);assert.equal(portfolio.priced,3);
+  assert.equal(portfolio.documented,4);
+  assert.equal(portfolio.value,owner.annual);assert.equal(portfolio.priced,owner.priced);
+});
+test("agreement values are grouped by currency, with cents and missing-currency exclusions",()=>{
+  const clients=[["a",0.1,"SAR"],["b",0.2,"SAR"],["c",10,"USD"],["d",800,null],["e",null,null]]
+    .map(([id,annual_value,currency])=>({id,contract:{id,annual_value,currency}}));
+  const totals=agreementSummary(clients);
+  assert.deepEqual([...totals.amounts],[["SAR",0.30],["USD",10]]);
+  assert.equal(totals.valued,3);assert.equal(totals.missingCurrency,1);
+});
+
+test("approver cannot mistake a restricted agreement register for zero agreements",async()=>{
+  const {showManagementRegisters}=await import("../../command-center/enterprise/src/portfolio-agreements.js");
+  const calls=[];
+  const query=new Proxy({}, {get:(_,key)=>key==="abortSignal"?()=>Promise.resolve({data:[]}):()=>query});
+  const db={from:()=>query,rpc:name=>{calls.push(name);return query;}};
+  // Abort before painting: inspect just the data requests for each scoped role.
+  for(const role of ["approver","owner"]){
+    const signal=AbortSignal.abort();
+    await showManagementRegisters({},db,"fixture",signal,role);
+    assert.deepEqual(calls,role==="approver"?[]:["fm_client_portfolio","fm_signed_client_agreements"]);
+  }
 });

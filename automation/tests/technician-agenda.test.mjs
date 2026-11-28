@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const script = readFileSync(new URL("../../field-forms/shift-desk.js", import.meta.url), "utf8");
-function render(lang, operator = false) {
+function render(lang, operator = false, override = {}, elements = {}) {
   class Element {
     children = [];
     dataset = {};
@@ -17,7 +17,7 @@ function render(lang, operator = false) {
   const window = {};
   const document = {
     documentElement: {lang}, createElement: () => new Element(),
-    getElementById: () => ({selectedOptions: [{textContent: "Site A"}], value: "site-a"})
+    getElementById: id => elements[id] || ({selectedOptions: [{textContent: "Site A"}], value: "site-a"})
   };
   vm.runInNewContext(script, {window, document, location: {hash: operator ? "#decisions" : ""}});
   const opened = [];
@@ -26,7 +26,7 @@ function render(lang, operator = false) {
     orders:[...Array.from({length:6},() => ({...order})), {...order,asset_id:"other"},
       {...order,status:"closed"}, {...order,due_on:"2026-11-27"}],
     plans:[{asset_id:"a",task:"Monthly service",next_due_on:"2026-12-01"},
-      {asset_id:"a",task:"Paused",paused:true,next_due_on:"2026-12-01"}],can_manage:operator};
+      {asset_id:"a",task:"Paused",paused:true,next_due_on:"2026-12-01"}],can_manage:operator,...override};
   return {view:window.OsoulShiftDesk.overview(board,id => opened.push(id),false),opened};
 }
 for (const lang of ["en","ar"]) {
@@ -53,4 +53,33 @@ for (const lang of ["en","ar"]) {
 }
 test("operator retains its decisions layout", () => {
   assert.equal(render("en",true).view.children.some(el => el.className === "field-agenda"),false);
+});
+
+test("invalid dates remain unclassified while leap-day dates use the Riyadh record date", () => {
+  const base = {asset_id:"a",status:"assigned"};
+  const board = {today:"2028-02-29", plans:[], orders:[
+    {...base,summary:"Bad day",due_on:"2028-02-30"},
+    {...base,summary:"Leap day",due_on:"2028-02-29"}
+  ]};
+  const {view} = render("en",false,board);
+  const agenda = view.children.find(el => el.className === "field-agenda");
+  const [,filters,rows] = agenda.children;
+  assert.equal(rows.children[0].children[0].children[1].textContent,"Leap day");
+  filters.children[3].onclick();
+  assert.equal(rows.children[0].children[0].children[1].textContent,"Bad day");
+  assert.doesNotMatch(rows.children[0].children[0].children[0].textContent,/2028-02-30/);
+  const grid = view.children.find(el => el.className === "field-chart-grid");
+  const legend = grid.children[0].children[1].children[1];
+  const assigned = legend.children.find(el => el.children[0].textContent === "Assigned");
+  assert.equal(assigned.children[1].textContent,"2");
+});
+test("jumping to the scanner preserves the native tab stop", () => {
+  let focused = false;
+  const summary = {tagName:"SUMMARY",tabIndex:0,focus(){ focused = true; },scrollIntoView(){}};
+  const scanner = {tagName:"DETAILS",open:true,closest(){return null;},querySelector(){return summary;}};
+  const {view} = render("en",false,{},{"asset-scan":scanner});
+  const nav = view.children.find(el => el.className === "field-launch");
+  nav.children.find(el => el.textContent === "Scan asset code").onclick();
+  assert.equal(focused,true);
+  assert.equal(summary.tabIndex,0);
 });

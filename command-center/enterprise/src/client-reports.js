@@ -49,6 +49,16 @@ function period(row) {
   const range=Array.isArray(row.range)?row.range.join(" – "):row.range;
   return range && range!==row.period ? String(range).replace("/"," – ") : row.period;
 }
+export function fullPeriod(r){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(r.period))return false;
+  if(!r.range||r.range===r.period)return true;
+  const last=new Date(Date.UTC(+r.period.slice(0,4),+r.period.slice(5,7),0)).toISOString().slice(0,10);
+  const range=Array.isArray(r.range)?r.range:String(r.range).split("/");
+  return range.length===2&&range[0]===r.period+"-01"&&range[1]===last;
+}
+export function hasObservationEvidence(row) {
+  return [row.source,row.locator].every(value=>typeof value==="string" && value.trim().length>0);
+}
 export function scopeRows(client,site) {
   const code=site?.code??client.detail?.portfolioCode;
   if(!code)return [];
@@ -56,15 +66,16 @@ export function scopeRows(client,site) {
   if(site)return rows;
   // Only sum additive bills for periods where every mapped building has exactly one comparable reading.
   const sites=new Set(client.facilities.map(f=>f.code));
-  const groups=new Map(), key=r=>JSON.stringify([r.metric,r.period,r.unit]);
+  const groups=new Map(), key=r=>JSON.stringify([r.metric,r.period]);
   const printed=new Set(rows.map(key));
   for(const r of data){
-    if(!sites.has(r.building_id)||!utilityKeys.has(r.metric)||r.unit!=="SAR"||r.range||!Number.isFinite(r.value))continue;
+    if(!sites.has(r.building_id)||!utilityKeys.has(r.metric))continue;
     const k=key(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);
   }
   for(const [k,group] of groups){
     if(!sites.size||printed.has(k)||group.length!==sites.size||new Set(group.map(r=>r.building_id)).size!==sites.size ||
-      new Set(group.map(r=>r.source)).size!==1)continue;
+      new Set(group.map(r=>r.source)).size!==1 ||
+      !group.every(r=>r.unit==="SAR" && Number.isFinite(r.value) && fullPeriod(r) && hasObservationEvidence(r)))continue;
     rows.push({...group[0],building_id:code,value:group.reduce((sum,r)=>sum+Math.round(r.value*100),0)/100,
       locator:group.map(r=>r.locator).join(" · "),derived:true});
   }return rows;

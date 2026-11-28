@@ -4,16 +4,23 @@
   const closed = new Set(["completed", "closed", "cancelled"]);
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
+  function calendarDate(value) {
+    if (typeof value !== "string" || !datePattern.test(value)) return "";
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) ? value : "";
+  }
+
   function buildRows(board) {
+    const today = calendarDate(board.today);
     const assets = new Map(board.assets.map(asset => [asset.id, asset]));
     const rows = [];
     function add(record, kind, due, title) {
       const asset = assets.get(record.asset_id);
       if (!asset) return;
-      const date = typeof due === "string" && datePattern.test(due) ? due : "";
+      const date = calendarDate(due);
       let period = "undated";
-      if (date && datePattern.test(board.today)) {
-        period = date === board.today ? "today" : date < board.today ? "late" : "next";
+      if (date && today) {
+        period = date === today ? "today" : date < today ? "late" : "next";
       }
       rows.push({kind, date, period, title, asset});
     }
@@ -156,6 +163,7 @@
     ];
     const states = [
       ["open", text("مفتوحة", "Open"), "#397f72"],
+      ["assigned", text("مسندة", "Assigned"), "#426b87"],
       ["in_progress", text("قيد التنفيذ", "In progress"), "#c08a2d"],
       ["done", text("مكتملة", "Completed"), "#294b5a"],
       ["cancelled", text("ملغاة", "Cancelled"), "#8c928f"],
@@ -240,7 +248,7 @@
     let start=0;const segments=[];
     for(const [key,caption,color] of states) {
       const matches=work.filter(entry => entry.state === key);
-      if(!matches.length && (key==="other"||key==="cancelled"))continue;
+      if(!matches.length && ["other","assigned","cancelled"].includes(key))continue;
       legend.append(chartButton(caption,matches,color));
       const end=start+(work.length ? matches.length/work.length*100 : 0);
       if(end>start)segments.push(color+" "+start+"% "+end+"%");
@@ -262,7 +270,10 @@
       const toggle=target.tagName==="DETAILS" ? target : target.querySelector("details");
       if(toggle&&!toggle.open)toggle.querySelector("summary").click();
       const focus=target.querySelector("summary,h2,select");
-      if(focus){focus.tabIndex=-1;focus.focus();focus.scrollIntoView({block:"start"});}
+      if(focus){
+        if(focus.tagName==="H2") focus.tabIndex=-1;
+        focus.focus();focus.scrollIntoView({block:"start"});
+      }
     },"field-launch-button"));
     function formAction(caption,code) {
       actions.append(button(caption,()=>{

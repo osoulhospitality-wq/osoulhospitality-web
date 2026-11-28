@@ -32,3 +32,17 @@ test("old, lone, below-minimum and incomparable offers have no recommendation", 
   }
   assert.deepEqual(compare([first,second],"2026-10-01").rows.map(r=>r.status),["expired","expired"]);
 });
+
+test("exact half-halala rounds up and ties a separately priced quote", () => {
+  const original = {...first,quantity:10,packPrice:0.85,discount:0};
+  const competing = {...second,quantity:40,packPrice:0.25,discount:0.22,delivery:0,taxRate:0};
+  const {rows,results}=compare([original,competing]);
+  assert.deepEqual(rows.map(r=>[r.total,r.status]),[[9.78,"tie"],[9.78,"tie"]]);
+  assert.equal(results[0].spread,0);
+});
+test("net discounts and fees are taxed exactly once, and a one-halala spread stays exact", () => {
+  const offer = {...first,quantity:10,packPrice:"0.80",discount:"0.20",delivery:"0.70"};
+  const competing = {...second,quantity:40,packPrice:0.25,discount:0.21,delivery:0,taxRate:0};
+  const {rows,results}=compare([offer,competing]);
+  assert.deepEqual(rows.map(r=>r.total),[9.78,9.79]); assert.equal(results[0].spread,0.01);
+});
