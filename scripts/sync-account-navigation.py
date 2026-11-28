@@ -29,7 +29,7 @@ for p in sorted(root.rglob('*.html')):
     label = 'Sign in' if en else 'تسجيل الدخول'
     login = f'<a class="osoul-account-link" href="{href}">{icon}<span>{label}</span></a>'
     if path.as_posix() == 'pilot/index.html':
-        login = login.replace('</a>','</a>') + login.replace('href="/login/"','lang="en" href="/en/login/"').replace(label,'Sign in')
+        login += login.replace('href="/login/"','lang="en" href="/en/login/"').replace(label,'Sign in')
     bar = f'<div class="osoul-account-bar"><div class="osoul-account-controls">{login}{switch}</div></div>'
     s = re.sub(r'<div class="access-strip">\s*<a[^>]+>.*?</a>\s*</div>', '', s, count=1, flags=re.S)
     s = s.replace('</head>', '<link rel="stylesheet" href="/assets/account-navigation.css"></head>',1)
