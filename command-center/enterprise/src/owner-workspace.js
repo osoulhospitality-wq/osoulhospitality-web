@@ -1,3 +1,4 @@
+import {serviceScheduleView} from "./service-schedule-view.js";
 import {compareMonths} from "./management-history.js";
 import {uiText as t} from "./locale.js";
 import {elem, detail, table, select, scopeRows, fullPeriod, hasObservationEvidence, metricLabel, unitLabel} from "./client-reports.js";
@@ -149,5 +150,6 @@ export function ownerWorkspace(client, site, source, selectSite) {
     content.append(elem("small",t("جاهزية الشقق اليوم تتطلب سجل حالة الوحدات. قياس استهلاك الطاقة يتطلب قراءات العداد بالكيلوواط ساعة.", "Current apartment readiness needs unit-status records. Energy consumption needs meter readings in kWh.")));
   }
   draw(periods[0]);
+  section.append(serviceScheduleView(sites));
   return section;
 }

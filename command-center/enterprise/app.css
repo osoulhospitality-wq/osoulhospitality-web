@@ -313,3 +313,20 @@ button{font:inherit;cursor:pointer}.primary-action{width:100%;margin-top:22px;bo
   #client-portfolio .insight-heading label {flex-basis: 100%; margin-inline-start: 0}
   #client-portfolio .client-report.insight-desk .performance-cards {grid-template-columns: repeat(2, minmax(0,1fr))}
 }
+
+.proposed-schedule .schedule-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem;margin-block:1rem}
+.schedule-days>span {text-align:center;color:#476354;font-size:.8rem}
+.schedule-days button {min-width:0;display:grid;justify-items:center;padding:.35rem .1rem;background:#f7f9f6;color:#344e40;border:1px solid #d9e3dc;border-radius:.45rem}
+.schedule-days button.has-visits {background:#e1f0e7;border-color:#8cb39b;color:#14482e;font-weight:700}
+.schedule-days button small {font-size:.75rem}
+.proposed-schedule {container-type:inline-size}
+.proposed-schedule .schedule-days > button {min-height:44px;line-height:1.2;align-content:center;gap:.15rem;font-variant-numeric:tabular-nums}
+.proposed-schedule .schedule-days > button:hover {border-color:#356653;background:#d4e8dc}
+.proposed-schedule .insight-controls {align-items:end;gap:.45rem}
+.proposed-schedule .insight-controls label {min-width:0}
+.proposed-schedule .insight-controls :is(select,input) {min-height:42px;max-width:100%}
+.proposed-schedule p[role=status] {color:#194c39;font-weight:650}
+@container (max-width:440px) {
+  .proposed-schedule .schedule-days {gap:2px}
+  .proposed-schedule .insight-controls label {flex:1 1 9rem}
+}
